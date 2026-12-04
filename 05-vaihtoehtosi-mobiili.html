@@ -1,0 +1,1126 @@
+<!doctype html>
+<html lang="fi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Proto 05: Options view on mobile</title>
+<!-- Standalone usability prototype. No server, no real AI: replies are scripted.
+     Proto 04 on a phone. The app shell mimics the dev version on mobile
+     (Materials/Screenshots/20261112-1534-Mobile and the user's screenshots of 2026-11-26).
+     Shared content (texts, radar, cards, partner list, assumptions) is the same as in proto 04. -->
+<style>
+  :root {
+    --page: #e9e5dd; --panel: #fefdfa; --chatbg: #fcf9f3; --ink: #1c1a17; --muted: #6b665e;
+    --line: #e4dfd6; --bubble: #efebe4; --focus: #2f6fdb;
+    /* Actor-type colours of the dev version, -t = radar quadrant tint */
+    --oy: #5b5f9e; --oamk: #3d6b55; --bo: #a0622d; --fund: #7d8f4e;
+    --oy-t: #ecebf0; --oamk-t: #dfe9e2; --bo-t: #efe3d8; --fund-t: #f1f3ec;
+  }
+  /* Proposal: the actor colours of proto 04 (Oamk brand orange, BusinessOulu red) */
+  .phone.proposal { --oamk: #b85a00; --oamk-t: #f7e8d8; --bo: #b02a46; --bo-t: #f5e2e6; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100dvh; padding: 16px;
+    display: flex; flex-direction: column; align-items: center; gap: 12px;
+    font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+    color: var(--ink); background: var(--page);
+  }
+  button, textarea { font: inherit; color: inherit; }
+  :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+  h2, h3, p { margin: 0; }
+
+  /* Demo controls (outside the phone), as in proto 01 */
+  .controls { width: 393px; max-width: 100%; display: grid; gap: 6px; }
+  .ctlrow { display: flex; justify-content: space-between; gap: 8px; }
+  .seg { display: grid; grid-template-columns: 1fr 1fr; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 3px; }
+  .seg button { border: 0; background: none; padding: 8px; border-radius: 8px; cursor: pointer; }
+  .seg button[aria-pressed="true"] { background: var(--ink); color: #fff; }
+  .reset { border: 1px solid var(--line); background: var(--panel); border-radius: 10px; padding: 4px 14px; font-size: 13px; cursor: pointer; }
+  .caption { margin: 0; font-size: 13px; color: var(--muted); }
+  .hidectl { flex: none; margin-left: auto; border: 1px solid var(--line); background: var(--panel); border-radius: 10px; padding: 4px 12px; font-size: 13px; color: var(--muted); cursor: pointer; }
+  .controls.min :is(.seg, .reset, .caption), .seg[hidden] { display: none; }
+
+  /* Phone frame: viewport of the test device (Samsung A34 5G browser, about 393 x 660 CSS px), as in protos 01-02 */
+  .phone {
+    flex: none; width: 393px; height: 660px; max-height: calc(100dvh - 120px); min-height: 520px;
+    display: flex; flex-direction: column; overflow: hidden;
+    background: var(--panel); border: 1px solid var(--line); border-radius: 24px;
+  }
+  @media (max-width: 500px) {
+    body { padding: 0; gap: 0; height: 100dvh; }
+    .controls { padding: 8px 16px; }
+    .phone { width: 100%; height: auto; flex: 1; min-height: 0; max-height: none; border: 0; border-radius: 0; }
+  }
+
+  /* Always visible: stage menu and language */
+  .topbar { flex: none; display: flex; justify-content: space-between; align-items: center; padding: 6px 12px; border-bottom: 1px solid var(--line); background: var(--panel); position: relative; z-index: 3; }
+  .stage { border: 1px solid var(--line); border-radius: 999px; padding: 6px 14px 6px 8px; font-size: 14px; color: var(--muted); }
+  .stage b { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--ink); color: #fff; font-size: 12px; margin-right: 6px; }
+  .stage strong { color: var(--ink); }
+  .lang { display: flex; background: #efebe4; border-radius: 8px; padding: 3px; font-size: 12px; }
+  .lang button { border: 0; background: none; padding: 4px 10px; border-radius: 6px; color: var(--muted); font-size: inherit; cursor: pointer; }
+  .lang button[aria-pressed="true"] { background: #fff; color: var(--ink); font-weight: 600; }
+
+  /* The bar that opens and closes the options panel (one button, its content depends on mode and state) */
+  .optbar { flex: none; display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; padding: 8px 12px 8px 16px; border: 0; border-bottom: 1px solid var(--line); background: var(--panel); text-align: left; cursor: pointer; position: relative; z-index: 3; }
+  .optbar .title { flex: 1; min-width: 0; }
+  .optbar .title > * { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .optbar .chev { flex: none; color: var(--muted); }
+  /* Current: thumbnail, cut partner names and unexplained dots (A-67) */
+  .current .optbar { font-size: 13px; font-weight: 600; padding-left: 12px; }
+  .thumb { flex: none; display: grid; grid-template: 1fr 1fr / 1fr 1fr; gap: 2px; width: 40px; aspect-ratio: 1; }
+  .thumb i { border-radius: 3px; position: relative; }
+  .thumb i b { position: absolute; width: 6px; height: 6px; border-radius: 50%; background: var(--oamk); }
+  .pdots { display: flex !important; gap: 4px; align-items: center; margin-top: 4px; }
+  .pdots i { width: 4px; height: 4px; border-radius: 50%; background: #d3cdc2; }
+  .pdots i:first-child { width: 7px; height: 7px; background: #8f8a82; }
+  /* Proposal: says what is behind it and what is still open; the action is a word, not only an arrow */
+  .proposal .optbar .title b { font-size: 15px; font-weight: 650; }
+  /* The second line may wrap: how many ways to start and how many assumptions are open must not be cut */
+  .proposal .optbar .title small { font-size: 13px; line-height: 1.35; color: var(--muted); white-space: normal; }
+  .optbar .act { flex: none; display: flex; align-items: center; gap: 4px; font-size: 13px; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 4px 6px 4px 12px; }
+  .barbody { display: contents; }
+  /* Shortcut in the bar text: opens the panel at the assumption check (the whole bar still opens it) */
+  /* The options have just appeared: stands out from the rest of the second line */
+  .optbar .newtxt { color: var(--ink); font-weight: 650; }
+  .optbar .asmlink { text-decoration: underline; text-underline-offset: 2px; white-space: nowrap; }
+  /* Proposal: a mini radar as the panel's icon, the same quadrants and partner dots as the big radar.
+     It is built once per partner set, so its dots animate only on a real change (a choice, new partners). */
+  .mini { flex: none; width: 40px; height: 40px; display: none; margin-left: -4px; }
+  .proposal .mini { display: block; }
+  .mini .md { transition: opacity .6s ease; transform-box: fill-box; transform-origin: center; }
+  .mini .md.dim { opacity: .22; }
+  .mini .md.new { animation: pop .6s ease-out both; }
+  .mini .md.pulse { animation: pulse .8s ease-out; }
+  .mini line { transition: opacity .6s ease; }
+  .mini line.dim { opacity: .2; }
+  @keyframes pop { 0% { transform: scale(0); } 70% { transform: scale(1.7); } 100% { transform: scale(1); } }
+  @keyframes pulse { 0%, 100% { transform: scale(1); } 40% { transform: scale(1.9); } }
+  @media (prefers-reduced-motion: reduce) { .mini .md, .mini line { animation: none !important; transition: none; } }
+
+  /* Chat under the bar; the panel slides down over it from under the bar */
+  .stagearea { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+  .chat { flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--chatbg); }
+  .sheet {
+    position: absolute; inset: 0; z-index: 2; display: flex; flex-direction: column; background: var(--panel);
+    transform: translateY(-100%); visibility: hidden; transition: transform .3s ease, visibility 0s linear .3s;
+  }
+  .phone.open .sheet { transform: none; visibility: visible; transition: transform .3s ease; }
+  @media (prefers-reduced-motion: reduce) { .sheet, .phone.open .sheet { transition: none; } }
+
+  /* Chat column (static here; chat behaviour is in proto 01) */
+  .chathead { display: flex; justify-content: space-between; align-items: center; padding: 4px 4px 4px 16px; border-bottom: 1px solid var(--line); font-weight: 600; }
+  .chathead .icon { width: 44px; height: 44px; display: grid; place-items: center; color: var(--muted); font-size: 18px; }
+  .log { flex: 1; min-height: 0; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+  .msg { max-width: 85%; }
+  .msg.user { align-self: flex-end; background: var(--bubble); border-radius: 14px; padding: 10px 14px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip { border: 1px solid var(--line); background: var(--panel); border-radius: 10px; min-height: 44px; display: inline-flex; align-items: center; padding: 8px 14px; font-size: 14px; }
+  .chip.new { border-color: var(--ink); background: #fff; }
+  /* Current: one horizontally scrolling row docked above the input (A-65) */
+  .dock { padding: 8px 0 0; border-top: 1px solid var(--line); }
+  .dock .chips { flex-wrap: nowrap; overflow-x: auto; padding: 0 16px; scrollbar-width: none; }
+  .dock .chip { flex: none; white-space: nowrap; }
+  /* Proposal: suggestions at the end of the scrolling log, as in proto 01 */
+  .log .chip { border-radius: 12px; border-color: #cfc8bb; }
+  .proposal .dock, .proposal .chathead, .proposal .yt, .proposal .privacy-text, .current .shield { display: none; }
+  .composer { position: relative; margin: 8px 16px 0; border: 1px solid #ddd7cc; border-radius: 12px; padding: 10px 52px 10px 12px; min-height: 64px; background: #fff; color: var(--muted); }
+  .composer .send { position: absolute; right: 6px; bottom: 8px; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: #b9b3a9; color: #fff; }
+  .meta { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 6px 16px; font-size: 12px; color: var(--muted); }
+  .proposal .meta { padding-bottom: 10px; }
+  .privacy-text { display: flex; gap: 6px; }
+  .privacy-text svg { flex: none; margin-top: 2px; }
+  .shield { position: relative; display: flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 8px; margin-left: -8px; border: 0; background: none; font-size: 12px; color: var(--muted); cursor: pointer; }
+  .shield [role="tooltip"] { display: none; position: absolute; left: 0; bottom: calc(100% + 6px); width: 240px; z-index: 1; padding: 8px 10px; border-radius: 8px; background: var(--ink); color: #fff; font-size: 12px; text-align: left; }
+  .shield:hover [role="tooltip"], .shield:focus [role="tooltip"] { display: block; }
+  .yt { margin: 0 16px 12px; align-self: flex-start; border: 1px solid var(--line); border-radius: 8px; padding: 4px 16px; font-size: 13px; }
+
+  /* ---- Options panel content, from proto 04 ---- */
+  /* Right pane, shared */
+  .panehead { display: flex; align-items: center; gap: 10px; padding: 10px 20px; border-bottom: 1px solid var(--line); font-weight: 600; }
+  .panehead small { font-weight: 400; color: var(--muted); font-size: 13px; }
+  .panehead .next { margin-left: auto; }
+  .scroll { flex: 1; min-height: 0; overflow-y: auto; }
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 40px; border: 1px solid #cfc8bb; background: var(--panel); border-radius: 10px; padding: 6px 14px; cursor: pointer; }
+  .btn.primary { background: var(--ink); color: #fff; border-color: var(--ink); }
+  @media (hover: hover) { .btn:hover { background: oklch(95.5% .011 80); } .btn.primary:hover { background: #3a3631; } }
+  .linkbtn { border: 0; background: none; padding: 0; cursor: pointer; text-decoration: underline; }
+  .muted { color: var(--muted); }
+  .radar { display: block; width: 100%; max-width: 640px; margin: 0 auto; }
+  .radar text { font: 600 11px system-ui, sans-serif; letter-spacing: .06em; }
+  .radar .n { font: 500 15px system-ui, sans-serif; letter-spacing: 0; fill: var(--ink); }
+
+  /* Current: everything stacked at equal weight */
+  .cur { padding: 10px 20px 0; }
+  .ind { display: flex; gap: 14px; font-size: 11px; color: #a29d94; }
+  .ind b { color: var(--ink); }
+  .need { font-size: 16px; margin: 6px 0 8px; }
+  .tags { display: flex; gap: 8px; margin-bottom: 12px; }
+  .tag { border: 1px solid var(--line); background: #f5f2ec; border-radius: 999px; padding: 3px 12px; font-size: 12px; }
+  /* As in the dev version: the tags look like labels, but a click creates a "Kerro lisää" suggestion (A-15) */
+  button.tag { cursor: pointer; }
+  .chip.new { border-color: var(--ink); color: var(--ink); background: #fff; }
+  /* Current: clicking a partner on the radar opens its info card beside the radar, as in the dev version */
+  .radwrap { display: flex; align-items: flex-start; gap: 16px; }
+  .radwrap .radar { flex: 1; min-width: 0; }
+  .radar .node { cursor: pointer; }
+  .radar .node:focus { outline: none; }
+  .radar .node:focus-visible .ring { stroke: var(--focus); stroke-width: 3; }
+  .radar .n.sel { font-weight: 650; }
+  .pinfo { flex: none; width: 270px; margin-top: 40px; display: grid; gap: 8px; border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; background: #fbf8f2; box-shadow: 0 2px 8px rgb(0 0 0 / .06); font-size: 13px; }
+  .pinfo .typechip { justify-self: start; display: flex; align-items: center; gap: 6px; border: 1px solid var(--tc); color: var(--tc); border-radius: 999px; padding: 0 8px; font-size: 11px; }
+  .pinfo .typechip .tdot { width: 6px; height: 6px; transform: none; }
+  .pinfo .org { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+  .pinfo h3 { font-size: 15px; }
+  .pinfo .gap { color: var(--muted); }
+  .pinfo .linkbtn { justify-self: start; text-decoration: none; font-weight: 600; font-size: 12px; }
+  .dotrow { display: flex; justify-content: center; align-items: center; gap: 8px; padding: 6px 0 12px; color: #c9c3b8; }
+  .dotrow i { width: 6px; height: 6px; border-radius: 50%; background: #d3cdc2; }
+  .dotrow i.big { width: 10px; height: 10px; background: #8f8a82; }
+  .asum { border-top: 1px solid var(--line); padding: 10px 0; }
+  .asum .h { display: flex; justify-content: space-between; font-weight: 600; margin-bottom: 6px; }
+  .asum .h span { font-weight: 400; font-size: 12px; color: var(--muted); }
+  .box { max-height: 150px; overflow-y: auto; display: grid; gap: 6px; }
+  .arow { display: flex; align-items: center; gap: 8px; border: 1px dashed #cfc8bb; border-radius: 8px; padding: 4px 10px; font-size: 12px; }
+  .arow span { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .arow em { font-style: normal; color: var(--muted); letter-spacing: 8px; }
+  .starts { border-top: 1px solid var(--line); padding: 12px 0; }
+  .cgrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 8px 0; }
+  .ccard { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; cursor: pointer; text-align: left; background: var(--panel); font-size: 12px; display: flex; flex-direction: column; gap: 6px; }
+  .ccard.open { border-color: #8f8a82; background: #f5f2ec; }
+  .ccard h3 { font-size: 14px; }
+  .ccard .dots { color: var(--oamk); letter-spacing: 2px; }
+  .ccard .rah { align-self: flex-start; border: 1px solid var(--oamk); color: var(--oamk); border-radius: 999px; padding: 0 8px; }
+  .cbtns { display: grid; gap: 6px; }
+  .foot { display: flex; justify-content: space-between; padding: 8px 20px; border-top: 1px solid var(--line); font-size: 12px; }
+  .foot b { font-weight: 600; }
+
+  /* Proposal: three numbered questions, more air between them */
+  .prop { padding: 20px 24px 32px; display: grid; gap: 36px; max-width: 1000px; }
+  .sechead { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 4px 16px; margin-bottom: 12px; }
+  .sechead .note { font-size: 13px; }
+  h2 { font-size: 20px; font-weight: 650; display: flex; align-items: baseline; gap: 10px; }
+  /* Numeral on a light rounded square: it stands out, but is not a circle like the step numbers in the top bar */
+  h2 .num { flex: none; align-self: center; display: inline-grid; place-items: center; min-width: 28px; height: 28px; padding: 0 6px; border-radius: 6px; background: #efebe4; color: var(--ink); font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+  /* 1: the need sentence leads; the assumption check is a real action with progress */
+  .sumbox { border: 1px solid var(--line); border-radius: 14px; padding: 18px 20px; background: #f5f2ec; }
+  .sumbox .need { font-size: 20px; line-height: 1.4; max-width: 65ch; margin: 0 0 14px; }
+  /* The need topics are back as buttons that say what they do: ask the guide (A-15) */
+  .topics { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 16px; font-size: 13px; color: var(--muted); }
+  .topic { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; border: 1px solid #cfc8bb; background: var(--panel); border-radius: 999px; padding: 4px 12px; font-size: 13px; color: var(--ink); cursor: pointer; }
+  .topic svg { width: 14px; height: 14px; color: var(--muted); }
+  @media (hover: hover) { .topic:hover { background: oklch(95.5% .011 80); } }
+  .asmrow { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 16px; }
+  .meter { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
+  .meter .bar { width: 96px; height: 6px; border-radius: 3px; background: #ddd7cc; overflow: hidden; }
+  .meter .bar i { display: block; height: 100%; background: var(--ink); }
+  .meter.all { color: var(--ink); font-weight: 600; }
+
+  /* 2: cards read top-down: what you get, key figures, who, details, then the choice.
+     Subgrid keeps rows level across cards; with details above the button, opening one card
+     adds space above the buttons of its neighbours, so the buttons stay in one line. */
+  .pgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); column-gap: 14px; row-gap: 0; }
+  .pcard { grid-row: span 6; display: grid; grid-template-rows: subgrid; row-gap: 0; border: 1px solid #cfc8bb; border-radius: 12px; padding: 16px; margin-bottom: 14px; background: var(--panel); }
+  .pcard > * + * { margin-top: 12px; }
+  .pcard h3 { font-size: 17px; font-weight: 650; }
+  .pcard .get { margin-top: 4px; font-size: 15px; color: var(--ink); }
+  .pcard .get b { font-weight: 400; color: var(--muted); }
+  .kf { display: grid; grid-template-columns: max-content 1fr; gap: 12px 20px; padding-top: 12px; border-top: 1px solid var(--line); align-self: start; }
+  .kf div { display: flex; flex-direction: column; }
+  .kf dd { margin: 0; font-size: 17px; font-weight: 650; line-height: 1.3; }
+  .kf div:first-child dd { white-space: nowrap; }
+  .kf dt { order: 2; font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; margin-top: 2px; }
+  /* Funding changes what the price means, so it shows next to the price, not only under Lisätietoja */
+  .kf dd.fundnote { order: 3; display: flex; gap: 6px; align-items: baseline; margin-top: 6px; font-size: 13px; font-weight: 400; }
+  /* Mukana: one line per actor, first contact first; label styled like the key-figure labels */
+  .who { display: grid; gap: 6px; align-content: start; font-size: 14px; }
+  .who .wl { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
+  .who ul, .team { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+  .who li, .team li { display: flex; gap: 8px; align-items: baseline; }
+  .who b { font-weight: 600; }
+  .who .o { color: var(--muted); }
+  .who small { display: block; font-size: 12px; color: var(--muted); }
+  .who .more { justify-self: start; font-size: 13px; color: var(--muted); }
+  .team b { font-weight: 600; }
+  details { font-size: 14px; }
+  .pcard details { padding-top: 12px; border-top: 1px solid var(--line); }
+  summary { cursor: pointer; list-style: none; display: flex; gap: 8px; align-items: baseline; color: var(--muted); }
+  summary::-webkit-details-marker { display: none; }
+  summary::before { content: ""; flex: none; width: 6px; height: 6px; border: solid var(--muted); border-width: 0 2px 2px 0; transform: translateY(-2px) rotate(-45deg); transition: transform .15s; }
+  details[open] > summary::before { transform: translateY(-3px) rotate(45deg); }
+  summary b { font-weight: 600; color: var(--ink); }
+  summary small { display: block; font-size: 13px; color: var(--muted); }
+  details .facts { margin-top: 10px; }
+  /* In a narrow card, label above text keeps the open details short */
+  .pcard .facts { grid-template-columns: 1fr; gap: 0; }
+  .pcard .facts dt { font-size: 13px; }
+  .pcard .facts dd + dt { margin-top: 8px; }
+  .facts { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 0; font-size: 14px; }
+  .facts dt { color: var(--muted); }
+  .facts dd { margin: 0; }
+  /* The choice: full width at the bottom; the selected state keeps the same size, so nothing jumps */
+  .pcard > .btn, .pcard > .badge { align-self: end; width: 100%; }
+  .pcard .badge { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 40px; border-radius: 10px; background: var(--bubble); font-weight: 650; }
+  /* Selected: neutral ink, so colour keeps meaning actor type only */
+  .pcard.sel { border: 2px solid var(--ink); padding: 15px; background: #fff; }
+  .nextrow { display: flex; justify-content: flex-end; align-items: center; gap: 12px; margin-top: 4px; }
+
+  /* Actor-type dot, the same colours as the radar quadrants */
+  .tdot { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--tc, var(--oamk)); transform: translateY(1px); }
+  .t-oy { --tc: var(--oy); } .t-oamk { --tc: var(--oamk); } .t-bo { --tc: var(--bo); } .t-fund { --tc: var(--fund); }
+
+  /* 3: partners */
+  .partners { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--line); }
+  .partners li { border-bottom: 1px solid var(--line); }
+  /* Each row opens in place (the radar info card of the dev version, as a list) */
+  .partners summary { display: grid; grid-template-columns: 8px 10px minmax(0, 1fr) minmax(0, 1.3fr); gap: 12px; align-items: baseline; padding: 12px 8px; border-radius: 8px; color: var(--ink); }
+  @media (hover: hover) { .partners summary:hover { background: #f5f2ec; } }
+  .partners b { font-weight: 650; }
+  .partners small { display: block; color: var(--muted); font-size: 13px; }
+  .partners .pbody { padding: 0 8px 14px 50px; }
+  .partners .facts { grid-template-columns: max-content 1fr; }
+  .plinks { display: flex; flex-wrap: wrap; gap: 6px 20px; margin-top: 10px; }
+  .legend { font-size: 13px; color: var(--muted); margin: 6px 0; }
+  .legend i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin: 0 4px 0 10px; }
+
+  /* Assumption cards as in the dev version of 2026-11-26: the state shows as the border colour and a
+     status line, an open card has a dashed border, the source message is shown under the statement. */
+  .alist { display: grid; gap: 8px; margin-top: 10px; }
+  .aintro { margin: 0; font-size: 13px; color: var(--muted); }
+  .acard { display: grid; gap: 2px; border: 1px dashed #cfc8bb; border-radius: 10px; padding: 10px 12px; background: #fbf9f4; }
+  .acard.done, .acard.editing { border-style: solid; }
+  .acard.done { border-color: color-mix(in srgb, var(--c) 45%, #fff); }
+  .acard p { margin: 0; }
+  .acard .awho { font-size: 12px; color: #4a463f; }
+  .acard .as { font-size: 15px; line-height: 1.4; }
+  .acard .afix { font-size: 14px; }
+  .acard .from { font-size: 12px; color: var(--muted); }
+  .afoot { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 6px; font-size: 13px; }
+  .afoot .st { display: flex; align-items: center; gap: 6px; color: var(--c); }
+  .afoot .linkbtn { text-decoration: none; color: var(--muted); }
+  @media (hover: hover) { .afoot .linkbtn:hover { color: var(--ink); text-decoration: underline; } }
+  .acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .apill { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 4px 12px; border: 1px solid color-mix(in srgb, var(--c) 45%, #fff); border-radius: 999px; background: var(--panel); font-size: 13px; cursor: pointer; }
+  .apill svg { width: 14px; height: 14px; color: var(--c); }
+  @media (hover: hover) { .apill:hover { background: var(--t); } }
+  .k-ok { --c: #3d6b55; --t: #e8f0ea; } .k-fix { --c: #2f5d9e; --t: #e7eef8; }
+  .k-unknown { --c: #8a5a00; --t: #f7efdc; } .k-no { --c: #6b665e; --t: #efebe4; }
+  .acard textarea { width: 100%; resize: none; border: 1px solid #ddd7cc; border-radius: 10px; padding: 8px 10px; background: #fff; margin: 6px 0 0; }
+  /* 2 before the options are found: why it is empty, what the guide still needs, what to do meanwhile */
+  .waitbox { display: grid; gap: 10px; border: 1px dashed #cfc8bb; border-radius: 12px; padding: 14px 16px; background: #fbf9f4; }
+  .waitbox p { margin: 0; }
+  .waitbox .wlead { font-size: 15px; }
+  .wlist { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+  .wlist li { display: flex; align-items: center; gap: 10px; min-height: 30px; }
+  .wmk { flex: none; display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid #a29d94; }
+  .wmk svg { width: 12px; height: 12px; }
+  .wlist li.done { color: var(--muted); }
+  .wlist li.done .wmk { background: var(--ink); border-color: var(--ink); color: #fff; }
+  .wlist li.next { font-weight: 650; }
+  .wlist li.next .wmk { border-color: var(--ink); }
+  .wlist .linkbtn { margin-left: auto; min-height: 30px; font-weight: 600; text-decoration: none; }
+  .waitbox .wnote { font-size: 13px; color: var(--muted); }
+  .waitbox .wnote .linkbtn { color: var(--ink); }
+  /* "Uutta" next to heading 2 once the options appear (until one is chosen) */
+  .newb { align-self: center; margin-left: 2px; padding: 1px 8px; border-radius: 999px; background: var(--ink); color: #fff; font-size: 12px; font-weight: 650; }
+  /* The suggestion that answers the guide (Early demo) is a real button; "Vastaa" points to it briefly */
+  button.chip { font: inherit; color: inherit; text-align: left; cursor: pointer; }
+  .chip.hl { animation: hl 1.2s ease-out; }
+  @keyframes hl { 0%, 60% { box-shadow: 0 0 0 3px var(--focus); } 100% { box-shadow: 0 0 0 0 transparent; } }
+  @media (prefers-reduced-motion: reduce) { .chip.hl { animation: none; outline: 3px solid var(--focus); } }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  /* ---- Mobile adjustments of the proto 04 content ---- */
+  .sheet { font-size: 14px; }
+  .sheet .panehead { padding: 8px 12px 8px 16px; }
+  .sheet .panehead .next { min-height: 36px; padding: 4px 12px; font-size: 13px; }
+  /* Current: everything stacked in one column */
+  .sheet .cur { padding: 10px 16px 16px; }
+  .sheet .tags { flex-wrap: wrap; }
+  .sheet .radwrap { flex-direction: column; align-items: stretch; gap: 8px; }
+  .sheet .pinfo { width: auto; margin: 0 0 12px; }
+  .sheet .radar text { font-size: 13px; }
+  .sheet .radar .n { font-size: 16px; }
+  .asmrow2 { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 48px; padding: 8px 0; border: 0; border-top: 1px solid var(--line); background: none; text-align: left; cursor: pointer; font-size: 14px; }
+  .asmrow2 b { font-weight: 650; }
+  .asmrow2 .adots { display: flex; gap: 3px; flex: 1; }
+  .asmrow2 .adots i { width: 8px; height: 8px; border-radius: 50%; border: 1px solid #8f8a82; }
+  .asmrow2 .muted { font-size: 12px; }
+  .sheet .box { max-height: 150px; margin-bottom: 8px; }
+  .sheet .cgrid { grid-template-columns: 1fr; }
+  .sheet .ccard { width: 100%; font-size: 13px; }
+  .sheet .cbtns { margin: 8px 0 4px; }
+  /* Proposal: same three questions; tighter inside a section, the space between sections stays clearly larger */
+  .sheet .prop { padding: 14px 16px 20px; gap: 22px; max-width: none; }
+  .sheet h2 { font-size: 17px; }
+  .sheet .sechead { margin-bottom: 8px; }
+  .sheet .sumbox { padding: 12px 14px; border-radius: 12px; }
+  .sheet .sumbox .need { font-size: 17px; margin-bottom: 10px; }
+  .sheet .topics { margin-bottom: 12px; gap: 6px 8px; }
+  .sheet .asmrow { flex-wrap: nowrap; gap: 10px; }
+  .sheet .asmrow .btn { flex: none; padding: 6px 12px; }
+  .sheet .meter .bar { width: 48px; }
+  .sheet .note2 { font-size: 12px; margin: -4px 0 8px; }
+  .sheet .partners summary { padding-top: 9px; padding-bottom: 9px; }
+  /* Jump links to the three sections; the current one is marked while scrolling */
+  .jump { flex: none; display: flex; gap: 6px; padding: 8px 16px; border-bottom: 1px solid var(--line); background: var(--panel); }
+  .jump button { border: 1px solid var(--line); background: none; border-radius: 999px; padding: 3px 10px; min-height: 30px; font-size: 13px; color: var(--muted); cursor: pointer; }
+  .jump button[aria-current="true"] { border-color: var(--ink); color: var(--ink); font-weight: 600; }
+  /* Same numeral square as the section headings, smaller */
+  .jump b { display: inline-grid; place-items: center; min-width: 18px; height: 18px; margin-right: 6px; border-radius: 4px; background: #efebe4; color: var(--ink); font-size: 11px; font-weight: 700; }
+  .sheet h2 .num { min-width: 26px; height: 26px; font-size: 14px; }
+  /* 2 on mobile: compact cards so all three fit in one view; a tap opens one in place. Opening is not choosing. */
+  .sheet .pgrid { grid-template-columns: 1fr; row-gap: 8px; }
+  .mcard { border: 1px solid #cfc8bb; border-radius: 12px; background: var(--panel); }
+  .mcard.sel { border: 2px solid var(--ink); }
+  .mhead { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 8px; row-gap: 2px; width: 100%; padding: 10px 10px 10px 14px; border: 0; background: none; border-radius: 12px; text-align: left; cursor: pointer; }
+  .mhead > span { grid-column: 1; min-width: 0; }
+  .mhead .chev { grid-column: 2; grid-row: 1 / span 3; align-self: center; color: var(--muted); }
+  .mt { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
+  .mt b { font-size: 15px; font-weight: 650; }
+  .mbadge { font-size: 12px; font-weight: 650; background: var(--bubble); border-radius: 999px; padding: 0 8px; }
+  .mk { font-size: 14px; font-weight: 600; }
+  .mk .mf { font-weight: 400; color: var(--muted); white-space: nowrap; }
+  .mk .mf .tdot { width: 8px; height: 8px; display: inline-block; margin-right: 4px; transform: none; }
+  .mw { display: flex; align-items: center; gap: 3px; font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mw .tdot { width: 8px; height: 8px; transform: none; }
+  .mw span { margin-left: 4px; overflow: hidden; text-overflow: ellipsis; }
+  .mbody { display: grid; gap: 12px; margin: 0 14px; padding: 12px 0 14px; border-top: 1px solid var(--line); }
+  .mbody .get { font-size: 14px; }
+  .mbody .get b { font-weight: 400; color: var(--muted); }
+  .mbody details { font-size: 14px; }
+  .mbody .facts { grid-template-columns: 1fr; gap: 0; }
+  .mbody .facts dt { font-size: 13px; }
+  .mbody .facts dd + dt { margin-top: 8px; }
+  .mbody > .btn { width: 100%; }
+  /* The next step lives in the panel footer on mobile, so it does not scroll away */
+  .sheet .pgrid + .nextrow { display: none; }
+  .sheet .partners summary { grid-template-columns: 8px 10px minmax(0, 1fr); row-gap: 2px; }
+  .sheet .partners summary > span:last-child { grid-column: 3; font-size: 13px; color: var(--muted); }
+  .sheet .partners .pbody { padding: 4px 8px 12px 38px; }
+  .sheet .partners .facts { grid-template-columns: 1fr; gap: 0; }
+  .sheet .partners .facts dd + dt { margin-top: 8px; }
+  /* Larger touch targets for the assumption answers on a phone */
+  .sheet .apill { min-height: 40px; }
+  .sheetfoot { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 16px; border-top: 1px solid var(--line); background: var(--panel); box-shadow: 0 -4px 10px rgb(0 0 0 / .04); }
+  .sheetfoot span { min-width: 0; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sheetfoot .btn { flex: none; }
+</style>
+</head>
+<body>
+
+<!-- Demo controls are in English for the dev team. The app UI below starts in Finnish (test users);
+     the EN/FI toggle switches it. Elements with data-t / data-t-aria get their text from I18N. -->
+<div class="controls" lang="en">
+  <div class="ctlrow"><button type="button" class="reset" id="reset">Reset</button><button type="button" class="hidectl" id="hidectl" aria-expanded="true">Hide controls</button></div>
+  <div class="seg" role="group" aria-label="Version shown">
+    <button type="button" data-mode="current">Current</button>
+    <button type="button" data-mode="proposal">Proposal</button>
+  </div>
+  <!-- Demo only: the test scenario suggests Oamk units; Mixed adds example units from UniOulu and BusinessOulu -->
+  <div class="seg" role="group" aria-label="Partners in the example">
+    <button type="button" data-mix="0">Oamk only</button>
+    <button type="button" data-mix="1">Mixed</button>
+  </div>
+  <!-- Demo only, Proposal: Early = the conversation has not yet found the options; answer in the chat to go on -->
+  <div class="seg convo" role="group" aria-label="Conversation stage">
+    <button type="button" data-convo="early">Early</button>
+    <button type="button" data-convo="found">Options found</button>
+  </div>
+  <p class="caption" id="caption"></p>
+</div>
+
+<main class="phone" id="phone">
+  <div class="topbar">
+    <span class="stage" title="Not included in this prototype"><b>2</b><span data-t="stage"></span> · <strong data-t="step2"></strong> ⌄</span>
+    <span class="lang" role="group" aria-label="Kieli / Language"><button type="button" data-lang="en" lang="en">EN</button><button type="button" data-lang="fi" lang="fi">FI</button></span>
+  </div>
+  <button type="button" class="optbar" id="optbar" aria-controls="sheet"><span class="mini" id="mini" aria-hidden="true"></span><span class="barbody" id="barbody"></span></button>
+  <div class="stagearea">
+    <div class="chat" id="chat">
+      <div class="chathead"><span data-t="guide"></span><span class="icon" aria-hidden="true">↻</span></div>
+      <div class="log" id="log"></div>
+      <div class="dock"><div class="chips" id="dock"></div></div>
+      <div class="composer"><span data-t="composer"></span><span class="send" aria-hidden="true">↑</span></div>
+      <div class="meta"><span class="privacy-text"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3l7 3v5c0 5-3.5 8.5-7 10-3.5-1.5-7-5-7-10V6z"/></svg><span data-t="privacy"></span></span><button type="button" class="shield" aria-describedby="privacy-tip"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3l7 3v5c0 5-3.5 8.5-7 10-3.5-1.5-7-5-7-10V6z"/></svg><span data-t="shield"></span><span role="tooltip" id="privacy-tip" data-t="privacy"></span></button><span data-t="clear"></span></div>
+      <span class="yt" data-t="yt"></span>
+    </div>
+    <section class="sheet" id="sheet" data-t-aria="step2"></section>
+  </div>
+</main>
+
+<script>
+// All app text, per language, from proto 04; the mobile-only texts are under "m".
+// Bot replies mimic the dev version's wording, including its rough edges, in both languages.
+const RDI_FI = 'Oamkin tutkimus- ja kehityspalvelut yrityksille', RDI_EN = 'Oamk R&D services for companies';
+const I18N = {
+  fi: {
+    steps: 'Vaiheet', step1: 'Aloitus', step2: 'Vaihtoehtosi', step3: 'Suunnitelmasi', step4: 'Kuka voi auttaa',
+    guide: 'Yhteistyöopas', composer: 'Kuvaile omin sanoin…', shield: 'Yksityinen istunto', clear: 'Tyhjennä istunto',
+    privacy: 'Istunto säilyy vain tässä välilehdessä. Tietoja ei tallenneta palvelimille.', yt: 'Y-tunnus (valinnainen)',
+    divider: 'Säädä paneelien leveyttä', less: 'Vähemmän',
+    history: [
+      ['bot', 'Mitä yrityksessänne tapahtuu juuri nyt? Kerro omin sanoin — suomeksi tai englanniksi.'],
+      ['user', 'Meillä on uusi tuoteidea, ja haluamme testata toimiiko se ennen kuin investoimme enemmän.'],
+      ['bot', 'Ongelma on käytännössä riski: teidän ratkaisu tarvitsee nopean todentamisen toimivuudesta ennen suurempaa investointia. Oamk Company RDI tai Oamk PrinLab, jotka tekevät nopeita prototyyppitestejä ja yritysyhteistyötä.'],
+      ['user', 'Kyllä, 1–3 kuukautta riittää'],
+      ['bot', 'Ongelma kääntyy käytännössä siihen, että tarvitsette nopeasti toimivan prototyypin ja testitulokset ennen isoa investointia. Onko budjetti noin alle 10 000 euroa vai suurempi?'],
+      ['user', 'Kyllä, budjetti alle 10 000 €'],
+      ['bot', 'Tärkein käytännön huomio on, että elektroniikka ja firmware vaativat laboratorio-testauksen ja integrointituen, ei vain mekaniikkaa. Voiko teillä olla valmis yksittäinen laiteprototyyppi heti testauksen alkaessa?'],
+      ['user', 'Valmis prototyyppi on valmis näytettäväksi'],
+      ['bot', 'Haluatteko, että testiraportin omistaa yritys vai jaetaanko se tutkimusryhmän kanssa? Oamk Company RDI tai PrinLab, jotka tekevät integroidun laite- ja firmware-testauksen lyhyissä yritysprojekteissa.'],
+    ],
+    chips: ['Valitaan: Laboratorion esiselvitys', 'Näytä pienempi ensimmäinen askel', 'Raportti yrityksen käyttöön (salassa)'],
+    chooseMsg: t => 'Valitaan: ' + t, chosenMsg: t => `Kirjattu: ${t}. Luonnos on tehty — voit yhä muuttaa mitä tahansa.`,
+    need: 'Tarvitsette nopean prototyypin ja käytännön testauksen ennen laajempaa investointia.',
+    starts: [
+      { t: 'Nopea asiantuntijakeskustelu', time: '1–2 viikkoa', cost: 'Yleensä maksuton', curTime: 'Järjestyy 1–2 viikossa',
+        get: 'Arvion siitä, mitä kannattaa testata ensin',
+        pays: 'Ensimmäinen keskustelu on maksuton.', results: 'Muistiinpanot jäävät teille.', first: 'Varatkaa tunnin tapaaminen.', fund: '' },
+      { t: 'Maksullinen testauspalvelu', time: '2–8 viikkoa', cost: 'n. 1–10 t€ (tarjous)', curTime: '2–8 viikkoa',
+        get: 'Testiraportin prototyypin toimivuudesta',
+        pays: 'Yritys maksaa tarjouksen mukaan.', results: 'Raportti on yrityksen omaisuutta.', first: 'Pyytäkää tarjous testisuunnitelmasta.', fund: '' },
+      { t: 'Laboratorion esiselvitys', time: '1–3 kuukautta', cost: 'n. 5–20 t€', curTime: '1–3 kuukautta',
+        get: 'Näytön idean tai ratkaisun toimivuudesta', desc: 'Näyttöä idean tai selityksen toimivuudesta',
+        pays: 'Tilaustyö koko kustannuksella; julkinen rahoitus voi jakaa kulua, jos tutkimus on uutta.',
+        results: 'Tulokset menevät yleensä yritykselle; yliopisto voi pyytää lupaa julkaista yleiset havainnot.',
+        first: 'Sopikaa kumppanin kanssa esiselvityksen kysymys.', fund: 'BF:n tutkimus- ja kehitysrahoitus · BF Co-Innovation' },
+    ],
+    topics: ['Prototyypin rakentaminen', 'Kumppanien löytäminen'],
+    topicMsg: t => 'Kerro lisää: ' + t,
+    topicReply: [
+      'Prototyypin rakentamisessa on kaksi eri asiaa: laitteen tekeminen ja sen toimivuuden testaus. Teillä on jo valmis prototyyppi, joten seuraava askel on testaus. PrinLab testaa painettua elektroniikkaa, ja NuveLab tekee mittauksia oikeissa käyttöolosuhteissa. Kumpi on teille tärkeämpää ensin: sähköinen toiminta vai toiminta kentällä?',
+      'Ehdotettuja kumppaneita on nyt kolme, ja kaikki ovat Oamkilta. Oamkin tutkimus- ja kehityspalvelut on hyvä ensimmäinen yhteys, koska se kokoaa testijakson ja ohjaa oikeaan laboratorioon. Katsotaanko myös Oulun yliopiston tai BusinessOulun vaihtoehtoja?',
+    ],
+    topicReplyMix: 'Ehdotettuja kumppaneita on nyt kuusi: kolme Oamkilta, kaksi Oulun yliopistolta ja yksi BusinessOulusta. Oamkin tutkimus- ja kehityspalvelut on hyvä ensimmäinen yhteys, koska se kokoaa testijakson ja ohjaa oikeaan laboratorioon. BusinessOulu voi auttaa rahoituksen hakemisessa.',
+    // Who does what, per starting option, keyed by partner index (see TEAMS). Example data.
+    roles: [
+      { 1: 'Käy tarpeenne läpi ja ohjaa oikealle asiantuntijalle' },
+      { 0: 'Testaa prototyypin elektroniikan', 2: 'Mittaa toiminnan käyttöolosuhteissa', 3: 'Tekee materiaalianalyysit' },
+      { 2: 'Vetää esiselvityksen ja tekee mittaukset', 4: 'Tuo tutkimusosaamisen esiselvityksen kysymykseen', 5: 'Auttaa rahoitushakemuksessa', 1: 'Kokoaa sopimukset ja aikataulun' },
+    ],
+    // desc and the RDI texts from the dev version (14.53.20 and the info card of 2026-11-25); the rest is example data.
+    partners: [
+      { n: 'PrinLab', org: 'Oamk · laboratorio', why: 'Painettu elektroniikka: arkki-, rulla- ja seripainatus', orgFull: 'Oulun ammattikorkeakoulu (Oamk)',
+        desc: 'Painetun elektroniikan ja toiminnallisten materiaalien suunnittelu, valmistus, testaus sekä soveltava tutkimus ja kehitys.',
+        need: 'Tarvitsette prototyypin elektroniikan testauksen laboratoriossa.', gap: 'Ei vielä tiedossa, onko prototyypissänne painettua elektroniikkaa.' },
+      { n: RDI_FI, short: 'Oamkin tutkimus- ja kehityspalvelut', org: 'Oamk · yrityspalvelu', why: 'Koordinoi testijakson ja prototypointiavun', orgFull: 'Oulun ammattikorkeakoulu (Oamk)',
+        desc: 'Käytännön kehitysapua, laboratorioita ja opiskelijaprojekteja yrityksille.',
+        need: 'Tarvitsette projektin valmistelun ja testausmäärittelyn sekä maksullisen toteutuksen.', gap: 'Teillä ei vielä ole testausmäärittelyä projektinhallinnan tueksi.' },
+      { n: 'NuveLab', org: 'Oamk · laboratorio', why: 'Työkoneiden ja ajoneuvojen kenttä- ja energiamittaukset', orgFull: 'Oulun ammattikorkeakoulu (Oamk)',
+        desc: 'Työkoneiden ja ajoneuvojen kenttä- ja energiamittaukset sekä voimansiirron testaus.',
+        need: 'Tarvitsette testejä oikeissa käyttöolosuhteissa.', gap: 'Ei vielä tiedossa, tarvitaanko kenttätestejä.' },
+    ],
+    // "Partners: Mixed" demo: example units from the University of Oulu and BusinessOulu (example data).
+    partnersMix: [
+      { n: 'UO Lab Services', org: 'Oulun yliopisto · laboratoriopalvelu', why: 'Materiaali- ja rakenneanalyysit yrityksille', orgFull: 'Oulun yliopisto',
+        desc: 'Oulun yliopiston laboratorioiden analyysi- ja mittauspalvelut yrityksille.',
+        need: 'Tarvitsette materiaalianalyysejä prototyypin testauksen tueksi.', gap: 'Ei vielä tiedossa, tarvitaanko materiaalianalyysejä.' },
+      { n: 'Kerttu Saalasti -instituutti', org: 'Oulun yliopisto · tutkimusyksikkö', why: 'Valmistusteknologioiden tutkimus', orgFull: 'Oulun yliopisto',
+        desc: 'Tutkii tulevaisuuden valmistusteknologioita ja tekee yhteistyötä pienten yritysten kanssa.',
+        need: 'Tarvitsette tutkimusosaamista, jos esiselvityksen kysymys on uusi.', gap: 'Ei vielä tiedossa, onko kysymyksenne tutkimuksellisesti uusi.' },
+      { n: 'Yrityspalvelut', org: 'BusinessOulu · neuvonta', why: 'Neuvoo rahoituksessa ja yhteistyön aloittamisessa', orgFull: 'BusinessOulu',
+        desc: 'Maksutonta neuvontaa yrityksille: rahoitus, kasvu ja yhteistyökumppanit.',
+        need: 'Tarvitsette apua rahoitushakemuksessa.', gap: 'Ei vielä tiedossa, haetteko julkista rahoitusta.' },
+    ],
+    // Current: the topic-style rows of 14.49.40. Proposal: statements (proto 02).
+    curAssumptions: [
+      [RDI_FI, 'Projektin laajuus, budjetti ja käyttöaikataulu'],
+      ['PrinLab', 'Onko valmis laiteprototyyppi heti testaukseen'],
+      [RDI_FI, 'Tarvitaanko myös firmware-kehitystä vai pelkkää testausosaamista'],
+      ['PrinLab', 'Raportin omistus ja testaustason tarkka sisältö'],
+      [RDI_FI, 'Projektin aikataulu, yksityisyyden vaatimukset ja testien laajuus'],
+      ['PrinLab', 'Projektin laajuus ja budjetti'],
+      ['NuveLab', 'Tarvitaanko ajoneuvo- tai voimansiirtotestejä kentässä?'],
+    ],
+    assumptions: [
+      { who: 'PrinLab', s: 'Teillä on jo valmis laiteprototyyppi testausta varten.', from: 'Valmis prototyyppi on valmis näytettäväksi' },
+      { who: RDI_FI, s: 'Tarvitsette testausta, ette firmware-kehitystä.', from: 'Tärkein käytännön huomio on, että elektroniikka ja firmware vaativat laboratorio-testauksen ja integrointituen, ei vain mekaniikkaa.' },
+      { who: 'PrinLab', s: 'Testiraportti jää yrityksen omaan käyttöön.', from: 'Haluatteko, että testiraportin omistaa yritys vai jaetaanko se tutkimusryhmän kanssa?' },
+      { who: 'NuveLab', s: 'Tarvitsette ajoneuvo- tai voimansiirtotestejä kentällä.', from: 'Meillä on uusi tuoteidea, ja haluamme testata toimiiko se ennen kuin investoimme enemmän.' },
+    ],
+    label: { ok: 'Pitää paikkansa', fix: 'Korjattu', unknown: 'Selvitetään myöhemmin', no: 'Ei koske meitä' },
+    act: { ok: 'Pitää paikkansa', fix: 'Korjaa', unknown: 'Selvitetään myöhemmin', no: 'Ei koske meitä' },
+    fromLbl: 'Syntyi viestistä:', asmIntro: 'Tarkista, ymmärsikö opas oikein. Vastauksesi tallentuu heti, ja voit muuttaa sitä myöhemmin.',
+    fixQ: 'Miten asia on?', save: 'Tallenna', cancel: 'Peruuta', fixed: 'Korjaus:', change: 'Muuta', changeAria: 'Muuta vastausta',
+    radar: { aria: 'Tutka: PrinLab, Oamkin tutkimus- ja kehityspalvelut ja NuveLab Oamk Soveltava -neljänneksessä',
+      oy: 'OY TUTKIMUS', oamk: 'OAMK SOVELTAVA', bo: 'BUSINESSOULU NEUVONTA', fund: 'RAHOITUS', rdi: 'Oamkin tutkimus-…', ksi: 'Kerttu Saalasti…', bo1: 'Yrityspalvelut',
+      ariaMix: 'Tutka: PrinLab, Oamkin tutkimus- ja kehityspalvelut ja NuveLab Oamk Soveltava -neljänneksessä, UO Lab Services ja Kerttu Saalasti -instituutti OY Tutkimus -neljänneksessä sekä Yrityspalvelut BusinessOulu Neuvonta -neljänneksessä' },
+    cur: { head: 'Vaihtoehtosi', draft: 'ⓘ Alustava luonnos', next: 'Katso suunnitelmasi →', ind: ['Tutkitaan', 'Vertaillaan', 'Tarkennetaan'],
+      need: 'Tarvitsemme nopean prototyypin ja käytännön testauksen ennen laajempaa investointia',
+      typeName: { oy: 'OY Tutkimus', oamk: 'Oamk Soveltava', bo: 'BusinessOulu Neuvonta' }, site: 'Virallinen sivu', map2: 'Näytä aluekartalla ↗',
+      asm: 'Tarkistettavat oletukset', asmCount: '0 vahvistettu · 0 täsmennetty · 10 avoinna ⌃', starts: 'Tapoja aloittaa',
+      fund: 'Rahoitus', fundPre: 'Mahdollinen rahoitus: ', pays: 'Kuka maksaa:', results: 'Tulokset:', first: 'Ensin:', firstPre: 'Sinä ja kumppani: ',
+      choose: 'Valitse tämä →', chooseWho: 'Valitse ja katso, kuka voi auttaa →',
+      note: 'Kulut ja aikataulut ovat suuntaa-antavia; lopulliset ehdot sovitaan kumppanin kanssa.',
+      foot: 'Alueellinen lähderekisteri · alustava', map: 'Tarkastele yhteistyötä Pohjois-Pohjanmaan kartalla ↗' },
+    // Early demo: the guide's question before the history line "Kyllä, 1–3 kuukautta riittää", the waiting state of section 2.
+    early: { askTime: 'Riittääkö teille 1–3 kuukauden aikataulu testaukseen?',
+      found: 'Kiitos, nyt minulla on tarpeeksi tietoa. Löysin kolme tapaa aloittaa: ne näkyvät nyt kohdassa 2, Miten voitte aloittaa?',
+      lead: n => `Etsin teille sopivia aloitustapoja. Tarvitsen vielä ${n} ${n === 1 ? 'tiedon' : 'tietoa'}:`,
+      items: ['Mitä haluatte selvittää', 'Aikataulu', 'Budjetti', 'Prototyypin valmius'], doneSr: 'Saatu:',
+      answer: 'Vastaa', answerAria: t => `Vastaa chatissa: ${t}`, meanwhile: 'Sillä välin voitte', meanwhileLink: 'tarkistaa, ymmärsikö opas tarpeenne',
+      newb: 'Uutta', prelim: 'Alustava, tarkentuu keskustelun edetessä' },
+    stage: 'Vaihe 2/4',
+    m: { bar: 'Vaihtoehtosi', ways: n => `${n} tapaa aloittaa`, unchecked: n => `${n} ${n === 1 ? 'oletus' : 'oletusta'} tarkistamatta`,
+      allChecked: 'oletukset tarkistettu', picked: t => `Valittu: ${t}`, show: 'Avaa', hide: 'Sulje', options: 'Vaihtoehdot',
+      barAria: 'Näytä vaihtoehdot', barAriaClose: 'Piilota vaihtoehdot', asmRow: 'Tarkistettavat oletukset', answered: (d, a) => `${d}/${a} vastattu`,
+      fund: 'Rahoitus', andMore: n => `ja ${n} ${n === 1 ? 'muu' : 'muuta'}`, nOptions: n => `${n} vaihtoehtoa`,
+      jump: ['Tarve', 'Aloitus', 'Kumppanit'], jumpAria: 'Siirry osioon',
+      searching: (d, a) => `Etsitään aloitustapoja ${d}/${a}`, newWays: n => `Uutta: ${n} tapaa aloittaa` },
+    prop: { h1: 'Ymmärsimmekö tarpeenne oikein?', h2: 'Miten voitte aloittaa?', h3: 'Ketkä voisivat olla kumppaneitanne?',
+      hideAsm: 'Piilota oletukset', checkAsm: n => `Tarkista oletukset (${n})`, showAsm: 'Näytä oletukset',
+      allChecked: '✓ Kaikki oletukset tarkistettu', checked: (d, a) => `Tarkistettu ${d}/${a}`,
+      note: 'Alustava luonnos: kulut ja aikataulut ovat suuntaa-antavia.', count: n => `${n} ehdotusta`,
+      get: 'Saatte', time: 'Kesto', price: 'Hinta', fundNote: 'Rahoitusta voi hakea', who: 'Mukana', firstContact: 'Ensimmäinen yhteys', moreN: n => `+ ${n} ${n === 1 ? 'muu' : 'muuta'}`, team: 'Kuka tekee mitä',
+      more: 'Lisätietoja', moreHint: f => `Kuka tekee mitä, kuka maksaa, tulokset${f ? ', rahoitus' : ''} ja ensimmäinen askel`,
+      pays: 'Kuka maksaa', results: 'Tulokset', fund: 'Rahoitus', first: 'Ensin',
+      chosen: '✓ Valittu', choose: 'Valitse tämä', canChange: 'Voit vielä vaihtaa valintaa.', next: 'Katso suunnitelmasi →',
+      radar: 'Näytä tutkana', map: 'Katso kaikki kumppanit kartalta →', ask: 'Kysy oppaalta lisää:',
+      pk: { desc: 'Osaaminen', need: 'Miksi teille', gap: 'Vielä auki', site: 'Virallinen sivu ↗', map: 'Näytä aluekartalla' },
+      legend: 'Keskellä on yrityksenne. Mitä lähempänä kumppani on, sitä paremmin se sopii tarpeeseen. Neljännes kertoo toimijan tyypin:',
+      types: { oy: 'Oulun yliopisto', oamk: 'Oamk', bo: 'BusinessOulu', fund: 'Rahoitus' } },
+  },
+  en: {
+    steps: 'Steps', step1: 'Start', step2: 'Your options', step3: 'Your plan', step4: 'Who can help',
+    guide: 'Collaboration guide', composer: 'Describe in your own words…', shield: 'Private session', clear: 'Clear session',
+    privacy: 'The session is kept only in this tab. Nothing is stored on servers.', yt: 'Business ID (optional)',
+    divider: 'Adjust panel width', less: 'Less',
+    history: [
+      ['bot', 'What is happening in your company right now? Tell us in your own words — in Finnish or English.'],
+      ['user', 'We have a new product idea, and we want to test whether it works before we invest more.'],
+      ['bot', 'In practice the problem is a risk: your solution needs quick proof that it works before a bigger investment. Oamk Company RDI or Oamk PrinLab, which do quick prototype tests and company collaboration.'],
+      ['user', 'Yes, 1–3 months is enough'],
+      ['bot', 'In practice the problem comes down to needing a working prototype and test results quickly before a big investment. Is the budget roughly under 10,000 euros or more?'],
+      ['user', 'Yes, budget under €10,000'],
+      ['bot', 'The most important practical point is that electronics and firmware need laboratory testing and integration support, not just mechanics. Could you have a single finished device prototype ready when testing starts?'],
+      ['user', 'A finished prototype is ready to be shown'],
+      ['bot', 'Do you want the company to own the test report, or should it be shared with the research group? Oamk Company RDI or PrinLab, which do integrated device and firmware testing in short company projects.'],
+    ],
+    chips: ['We choose: Laboratory pre-study', 'Show a smaller first step', 'Report for company use (confidential)'],
+    chooseMsg: t => 'We choose: ' + t, chosenMsg: t => `Recorded: ${t}. The draft is ready — you can still change anything.`,
+    need: 'You need a quick prototype and practical testing before a larger investment.',
+    starts: [
+      { t: 'Quick expert conversation', time: '1–2 weeks', cost: 'Usually free', curTime: 'Arranged within 1–2 weeks',
+        get: 'An assessment of what is worth testing first',
+        pays: 'The first conversation is free.', results: 'You keep the notes.', first: 'Book a one-hour meeting.', fund: '' },
+      { t: 'Paid testing service', time: '2–8 weeks', cost: 'approx. €1–10k (quote)', curTime: '2–8 weeks',
+        get: 'A test report on whether the prototype works',
+        pays: 'The company pays according to the quote.', results: 'The report belongs to the company.', first: 'Ask for a quote for a test plan.', fund: '' },
+      { t: 'Laboratory pre-study', time: '1–3 months', cost: 'approx. €5–20k', curTime: '1–3 months',
+        get: 'Evidence that the idea or solution works', desc: 'Evidence that the idea or explanation works',
+        pays: 'Commissioned work at full cost; public funding can share the cost if the research is new.',
+        results: 'Results usually go to the company; the university may ask permission to publish general findings.',
+        first: 'Agree on the pre-study question with the partner.', fund: 'BF research and development funding · BF Co-Innovation' },
+    ],
+    topics: ['Building a prototype', 'Finding partners'],
+    topicMsg: t => 'Tell me more: ' + t,
+    topicReply: [
+      'Building a prototype involves two separate things: making the device and testing that it works. You already have a finished prototype, so the next step is testing. PrinLab tests printed electronics, and NuveLab measures performance in real operating conditions. Which matters more to you first: the electrical function or performance in the field?',
+      'There are now three suggested partners, all from Oamk. Oamk R&D services is a good first contact, because it puts the test period together and points you to the right laboratory. Shall we also look at options from the University of Oulu or BusinessOulu?',
+    ],
+    topicReplyMix: 'There are now six suggested partners: three from Oamk, two from the University of Oulu and one from BusinessOulu. Oamk R&D services is a good first contact, because it puts the test period together and points you to the right laboratory. BusinessOulu can help with applying for funding.',
+    roles: [
+      { 1: 'Goes through your need and points you to the right expert' },
+      { 0: 'Tests the electronics of the prototype', 2: 'Measures performance in real operating conditions', 3: 'Does the material analyses' },
+      { 2: 'Leads the pre-study and does the measurements', 4: 'Brings research expertise to the pre-study question', 5: 'Helps with the funding application', 1: 'Puts the contracts and schedule together' },
+    ],
+    partners: [
+      { n: 'PrinLab', org: 'Oamk · laboratory', why: 'Printed electronics: sheet-to-sheet, roll-to-roll and screen printing', orgFull: 'Oulu University of Applied Sciences (Oamk)',
+        desc: 'Design, manufacturing and testing of printed electronics and functional materials, plus applied research and development.',
+        need: 'You need laboratory testing of the electronics in your prototype.', gap: 'Not yet known whether your prototype contains printed electronics.' },
+      { n: RDI_EN, short: 'Oamk R&D services', org: 'Oamk · business service', why: 'Coordinates the test period and prototyping support', orgFull: 'Oulu University of Applied Sciences (Oamk)',
+        desc: 'Practical development support, laboratories and student projects for companies.',
+        need: 'You need project preparation and a test specification, and a paid implementation.', gap: 'You do not yet have a test specification to support project management.' },
+      { n: 'NuveLab', org: 'Oamk · laboratory', why: 'Field and energy measurements of work machines and vehicles', orgFull: 'Oulu University of Applied Sciences (Oamk)',
+        desc: 'Field and energy measurements of work machines and vehicles, and powertrain testing.',
+        need: 'You need tests in real operating conditions.', gap: 'Not yet known whether field tests are needed.' },
+    ],
+    partnersMix: [
+      { n: 'UO Lab Services', org: 'University of Oulu · laboratory service', why: 'Material and structural analyses for companies', orgFull: 'University of Oulu',
+        desc: "Analysis and measurement services of the University of Oulu's laboratories for companies.",
+        need: 'You need material analyses to support the prototype testing.', gap: 'Not yet known whether material analyses are needed.' },
+      { n: 'Kerttu Saalasti Institute', org: 'University of Oulu · research unit', why: 'Research on manufacturing technologies', orgFull: 'University of Oulu',
+        desc: 'Researches future manufacturing technologies and works with small companies.',
+        need: 'You need research expertise if the pre-study question is new.', gap: 'Not yet known whether your question is new from a research point of view.' },
+      { n: 'Business services', org: 'BusinessOulu · advice', why: 'Advises on funding and on starting a collaboration', orgFull: 'BusinessOulu',
+        desc: 'Free advice for companies: funding, growth and partners.',
+        need: 'You need help with the funding application.', gap: 'Not yet known whether you will apply for public funding.' },
+    ],
+    curAssumptions: [
+      [RDI_EN, 'Project scope, budget and usage schedule'],
+      ['PrinLab', 'Whether a finished device prototype is ready for testing right away'],
+      [RDI_EN, 'Whether firmware development is also needed or only testing expertise'],
+      ['PrinLab', 'Report ownership and the exact content of the testing level'],
+      [RDI_EN, 'Project schedule, privacy requirements and scope of the tests'],
+      ['PrinLab', 'Project scope and budget'],
+      ['NuveLab', 'Are vehicle or powertrain tests needed in the field?'],
+    ],
+    assumptions: [
+      { who: 'PrinLab', s: 'You already have a finished device prototype for testing.', from: 'A finished prototype is ready to be shown' },
+      { who: RDI_EN, s: 'You need testing, not firmware development.', from: 'The most important practical point is that electronics and firmware need laboratory testing and integration support, not just mechanics.' },
+      { who: 'PrinLab', s: "The test report stays for the company's own use.", from: 'Do you want the company to own the test report, or should it be shared with the research group?' },
+      { who: 'NuveLab', s: 'You need vehicle or powertrain tests in the field.', from: 'We have a new product idea, and we want to test whether it works before we invest more.' },
+    ],
+    label: { ok: "That's right", fix: 'Corrected', unknown: 'To be clarified later', no: "Doesn't apply to us" },
+    act: { ok: "That's right", fix: 'Correct it', unknown: 'To be clarified later', no: "Doesn't apply to us" },
+    fromLbl: 'From the message:', asmIntro: 'Check whether the guide understood you correctly. Your answer is saved at once, and you can change it later.',
+    fixQ: 'What is the actual situation?', save: 'Save', cancel: 'Cancel', fixed: 'Correction:', change: 'Change', changeAria: 'Change answer',
+    radar: { aria: 'Radar: PrinLab, Oamk R&D services and NuveLab in the Oamk Applied quadrant',
+      oy: 'UNIOULU RESEARCH', oamk: 'OAMK APPLIED', bo: 'BUSINESSOULU ADVICE', fund: 'FUNDING', rdi: 'Oamk R&D serv…', ksi: 'Kerttu Saalasti…', bo1: 'Business services',
+      ariaMix: 'Radar: PrinLab, Oamk R&D services and NuveLab in the Oamk Applied quadrant, UO Lab Services and Kerttu Saalasti Institute in the UniOulu Research quadrant, and Business services in the BusinessOulu Advice quadrant' },
+    cur: { head: 'Your options', draft: 'ⓘ Preliminary draft', next: 'See your plan →', ind: ['Exploring', 'Comparing', 'Refining'],
+      need: 'We need a quick prototype and practical testing before a larger investment',
+      typeName: { oy: 'UniOulu Research', oamk: 'Oamk Applied', bo: 'BusinessOulu Advice' }, site: 'Official website', map2: 'Show on the regional map ↗',
+      asm: 'Assumptions to check', asmCount: '0 confirmed · 0 refined · 10 open ⌃', starts: 'Ways to start',
+      fund: 'Funding', fundPre: 'Possible funding: ', pays: 'Who pays:', results: 'Results:', first: 'First:', firstPre: 'You and the partner: ',
+      choose: 'Choose this →', chooseWho: 'Choose and see who can help →',
+      note: 'Costs and schedules are indicative; final terms are agreed with the partner.',
+      foot: 'Regional source register · preliminary', map: 'View collaboration on the Northern Ostrobothnia map ↗' },
+    early: { askTime: 'Would a schedule of 1–3 months work for the testing?',
+      found: 'Thank you, now I have enough information. I found three ways to start: they are now shown in section 2, How could you start?',
+      lead: n => `I am looking for suitable ways for you to start. I still need ${n} more piece${n === 1 ? '' : 's'} of information:`,
+      items: ['What you want to find out', 'Schedule', 'Budget', 'Prototype readiness'], doneSr: 'Received:',
+      answer: 'Answer', answerAria: t => `Answer in the chat: ${t}`, meanwhile: 'Meanwhile you can', meanwhileLink: 'check whether the guide understood your need',
+      newb: 'New', prelim: 'Preliminary, refined as the conversation goes on' },
+    stage: 'Step 2/4',
+    m: { bar: 'Your options', ways: n => `${n} ways to start`, unchecked: n => `${n} assumption${n === 1 ? '' : 's'} to check`,
+      allChecked: 'assumptions checked', picked: t => `Chosen: ${t}`, show: 'Open', hide: 'Close', options: 'Options',
+      barAria: 'Show your options', barAriaClose: 'Hide your options', asmRow: 'Assumptions to check', answered: (d, a) => `${d}/${a} answered`,
+      fund: 'Funding', andMore: n => `and ${n} more`, nOptions: n => `${n} options`,
+      jump: ['Need', 'Start', 'Partners'], jumpAria: 'Go to section',
+      searching: (d, a) => `Looking for ways to start ${d}/${a}`, newWays: n => `New: ${n} ways to start` },
+    prop: { h1: 'Did we understand your need correctly?', h2: 'How could you start?', h3: 'Who could be your partners?',
+      hideAsm: 'Hide assumptions', checkAsm: n => `Check assumptions (${n})`, showAsm: 'Show assumptions',
+      allChecked: '✓ All assumptions checked', checked: (d, a) => `Checked ${d}/${a}`,
+      note: 'Preliminary draft: costs and schedules are indicative.', count: n => `${n} suggestions`,
+      get: 'You get', time: 'Duration', price: 'Price', fundNote: 'Funding can be applied for', who: 'Involved', firstContact: 'First contact', moreN: n => `+ ${n} more`, team: 'Who does what',
+      more: 'More details', moreHint: f => `Who does what, who pays, results${f ? ', funding' : ''} and the first step`,
+      pays: 'Who pays', results: 'Results', fund: 'Funding', first: 'First step',
+      chosen: '✓ Selected', choose: 'Choose this', canChange: 'You can still change your choice.', next: 'See your plan →',
+      radar: 'Show as radar', map: 'See all partners on the map →', ask: 'Ask the guide more:',
+      pk: { desc: 'Expertise', need: 'Why you', gap: 'Still open', site: 'Official website ↗', map: 'Show on the regional map' },
+      legend: 'Your company is in the centre. The closer a partner is, the better it fits your need. The quadrant shows the type of actor:',
+      types: { oy: 'University of Oulu', oamk: 'Oamk', bo: 'BusinessOulu', fund: 'Funding' } },
+  },
+};
+let lang = 'fi'; // always starts in Finnish (test users); not remembered between visits
+const T = () => I18N[lang];
+
+// Language-independent data. dots = the dev version's unexplained ● marks (A-57).
+const START_META = [{ dots: '●●' }, { dots: '●●' }, { dots: '●' }];
+// Actor type (colour dot) per partner index: 0-2 = the Oamk units, 3-5 = the "Mixed" demo units.
+const PARTNER_TYPE = ['oamk', 'oamk', 'oamk', 'oy', 'oy', 'bo'];
+// Who is involved in each starting option (partner indices, first contact first).
+const TEAMS = { only: [[1], [0, 2], [2]], mixed: [[1], [0, 2, 3], [2, 4, 5, 1]] };
+const TEAM_SHOWN = 3; // more than this go under "+ N muuta"
+const partners = () => mix ? [...T().partners, ...T().partnersMix] : T().partners;
+// Early demo: the options exist once three more answers are in (Current always shows the found state).
+const found = () => mode === 'current' || convo === 'found' || step >= 3;
+const starts = () => T().starts.map((s, i) => ({ ...START_META[i], ...s, team: TEAMS[mix ? 'mixed' : 'only'][i] }));
+const chipsHtml = () => T().chips.map(t => `<span class="chip">${t}</span>`).join('');
+const svg = d => `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const ICON = {
+  ok: svg('<path d="M5 12l5 5 9-10"/>'),
+  fix: svg('<path d="M4 20h4L19 9l-4-4L4 16z"/>'),
+  unknown: svg('<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17h.01"/>'),
+  no: svg('<circle cx="12" cy="12" r="9"/><path d="M8 12h8"/>'),
+  chat: svg('<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.4A8 8 0 1 1 21 12z"/>'),
+};
+const CAPTIONS = {
+  current: 'Current (dev version on mobile, 2026-11-12 and 2026-11-26): the stage menu always stays at the top. Under it a collapsed bar shows a four-colour thumbnail, partner names cut short and unexplained dots, so it does not show that the options and the actual choice are behind it (A-67). Tapping the bar slides the options down over the chat; the "Vaihtoehdot" row slides them back up. When open, three header rows are stacked (stage menu, Vaihtoehdot, Vaihtoehtosi · Alustava luonnos). The panel stacks phase indicator, need, topic tags, radar (a tap on a partner opens its info card under the radar), a collapsed assumption row and the starting options at the bottom. A topic tag puts a "Kerro lisää" suggestion in the chat, which stays hidden under the panel. Content as in proto 04 Current, chat as in proto 01 Current.',
+  proposal: 'Proposal (proto 04 Proposal on a phone): the slide-down panel stays, but the bar says what is behind it: "Vaihtoehtosi", how many ways to start and how many assumptions are still unchecked; after a choice it shows the chosen option (A-67). A mini radar is the panel icon: the same quadrants and partner dots as the big radar; after a choice the team stays bright and pulses once while the others fade, and in Mixed the new partners pop in. Tapping "N oletusta tarkistamatta" in the bar opens the panel at the assumption check. Open, the bar itself is the only header row ("Sulje"), followed by jump links to the three sections (the one in view is marked). Content as in proto 04 Proposal, a bit tighter inside sections, the space between sections kept. Starting options are compact cards (title, duration and price, who), so all three fit in one view, with the count next to the heading; a tap opens one in place with "Saatte", the full "Mukana" list, Lisätietoja and the choose button. Opening is not choosing; after choosing the card closes and is marked. Partner rows open in place (the reason wraps under the name). After choosing, the choice and "Katso suunnitelmasi" stay at the bottom of the panel, so the next step does not scroll away. A topic button asks in the chat and closes the panel, so the answer is seen. Escape also closes the panel. Chat as in proto 01 Proposal: suggestions at the end of the conversation, no guide header or Y-tunnus button, privacy text as a tooltip. Partners: Mixed adds example units from the University of Oulu and BusinessOulu (example data; switching starts over). Conversation: Early starts before the options are found: the bar says "Etsitään aloitustapoja 1/4", section 2 lists what the guide still needs ("Vastaa" closes the panel and points to the answer suggestion in the chat) and section 3 is marked preliminary. After three answers in the chat the bar says "Uutta: 3 tapaa aloittaa", every dot of the mini radar pulses once, and heading 2 gets "Uutta" until a choice is made.',
+};
+
+const $ = id => document.getElementById(id);
+const esc = s => s.replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[ch]);
+// open = the options panel is down; curAsm = Current's assumption row is open.
+// jumpTo = a section id to scroll to after the next render.
+// convo / step / newOpts: Early demo (see proto 04); barNew = "Uutta" in the closed bar until the panel is opened.
+let convo = 'found', step = 0, newOpts = false, barNew = false, toChip = false;
+let mode = 'proposal', mix = false, open, curAsm, msgs, opened, chosen, ans, editing, showAsm, focusSel, pinfo, sugg, jumpTo;
+
+// pick = the nodes are buttons that open the partner info card (Current, as in the dev version).
+function radar(pick) {
+  const C = [300, 215];
+  // i = partner index; dashed = the weaker link of the dev version (no halo, no marks);
+  // left = label on the left of the node (the left quadrants), so it stays in its own quadrant.
+  const node = (i, x, y, name, r, dashed, left) => {
+    const sel = pick && pinfo === i, gap = dashed ? 14 : 20, tx = left ? x - gap : x + gap, w = name.length * 9 + 12;
+    const col = `var(--${PARTNER_TYPE[i]})`;
+    const a = pick ? ` class="node" data-act="partner" data-i="${i}" role="button" tabindex="0" aria-pressed="${sel}" aria-label="${partners()[i].n}"` : '';
+    return `
+    <line x1="${C[0]}" y1="${C[1]}" x2="${x}" y2="${y}" stroke="#8f8a82"${dashed ? ' stroke-dasharray="3 3"' : ''}/>
+    <g${a}>${dashed ? '' : `<circle cx="${x}" cy="${y}" r="${r + 7}" style="fill:${col}" opacity=".15"/>`}<circle class="ring" cx="${x}" cy="${y}" r="${r}" style="fill:${col}" stroke="#fff" stroke-width="2"/>
+    ${dashed ? '' : `<circle cx="${x - 8}" cy="${y - 22}" r="2.5" fill="none" style="stroke:${col}"/><circle cx="${x + 2}" cy="${y - 25}" r="2.5" fill="none" style="stroke:${col}"/>`}
+    ${sel ? `<rect x="${left ? tx - w + 6 : tx - 6}" y="${y - 13}" width="${w}" height="26" rx="5" fill="#fff" stroke="#1c1a17" stroke-width="2.5"/>` : ''}
+    <text class="n${sel ? ' sel' : ''}" x="${tx}" y="${y + 5}"${left ? ' text-anchor="end"' : ''}>${name}</text></g>`;
+  };
+  const R = T().radar;
+  const more = mix ? `${node(3, 235, 105, 'UO Lab Services', 9, false, true)}${node(4, 205, 180, R.ksi, 7, true, true)}${node(5, 220, 290, R.bo1, 9, false, true)}` : '';
+  return `<svg class="radar" viewBox="0 0 600 430" role="${pick ? 'group' : 'img'}" aria-label="${mix ? R.ariaMix : R.aria}">
+    <path d="M300 215V45A170 170 0 0 0 130 215Z" style="fill:var(--oy-t)"/><path d="M300 215V45A170 170 0 0 1 470 215Z" style="fill:var(--oamk-t)"/>
+    <path d="M300 215H130A170 170 0 0 0 300 385Z" style="fill:var(--bo-t)"/><path d="M300 215H470A170 170 0 0 1 300 385Z" style="fill:var(--fund-t)"/>
+    <circle cx="300" cy="215" r="150" fill="none" stroke="#d8d2c7"/><circle cx="300" cy="215" r="95" fill="none" stroke="#e4dfd6" stroke-dasharray="3 4"/>
+    <text x="60" y="30" style="fill:var(--oy)">${R.oy}</text><text x="420" y="30" style="fill:var(--oamk)">${R.oamk}</text>
+    <text x="60" y="415" style="fill:var(--bo)">${R.bo}</text><text x="470" y="415" style="fill:var(--fund)">${R.fund}</text>
+    ${node(0, 335, 90, 'PrinLab', 11)}${node(1, 420, 150, R.rdi, 9)}${node(2, 410, 200, 'NuveLab', 7, true)}${more}
+    <circle cx="300" cy="215" r="11" fill="#1c1a17"/></svg>`;
+}
+
+// Current: the dev version's info card beside the radar (content as in its screenshot).
+function pinfoCard(i) {
+  const p = partners()[i], C = T().cur, t = PARTNER_TYPE[i];
+  return `<aside class="pinfo" aria-label="${p.n}">
+    <span class="typechip t-${t}"><span class="tdot" aria-hidden="true"></span>${C.typeName[t]}</span>
+    <span class="org">${p.orgFull}</span><h3>${p.n}</h3><p>${p.desc}</p><p>${p.need}</p><p class="gap">${p.gap}</p>
+    <button type="button" class="linkbtn" title="Not included in this prototype">${C.site}</button>
+    <button type="button" class="linkbtn" title="Not included in this prototype">${C.map2}</button></aside>`;
+}
+// Current on mobile: the dev version's stack in one column; the choose buttons sit under the opened card.
+function currentPane() {
+  const C = T().cur, M = T().m, S = starts(), A = T().curAssumptions;
+  const cards = S.map((c, i) => `
+    <div>
+      <button type="button" class="ccard${opened === i ? ' open' : ''}" data-act="open" data-i="${i}" aria-expanded="${opened === i}">
+        <h3>${c.t}</h3>
+        <span><span class="dots">${c.dots}</span> 🕑 ${c.curTime} · ${c.cost}</span>
+        ${opened === i ? `<span>${c.desc || c.get}</span>${c.fund ? `<span class="rah">● ${C.fund}</span><span>${C.fundPre}${c.fund}</span>` : ''}
+        <span><b>${C.pays}</b> ${c.pays}</span><span><b>${C.results}</b> ${c.results}</span><span><b>${C.first}</b> ${C.firstPre}${c.first}</span>` : ''}
+      </button>
+      ${opened === i ? `<div class="cbtns"><button type="button" class="btn primary" data-act="choose" data-i="${i}">${C.choose}</button><button type="button" class="linkbtn" data-act="choose" data-i="${i}" title="Also jumps to Kuka voi auttaa (not included)">${C.chooseWho}</button></div>` : ''}
+    </div>`).join('');
+  return `
+    <div class="panehead">${C.head} <small>${C.draft}</small>${chosen != null ? `<button type="button" class="btn primary next" title="Not included in this prototype">${C.next}</button>` : ''}</div>
+    <div class="scroll"><div class="cur">
+      <div class="ind"><span>○ ${C.ind[0]}</span><b>● ${C.ind[1]}</b><span>○ ${C.ind[2]}</span></div>
+      <p class="need">${C.need}</p>
+      <div class="tags">${T().topics.map((t, i) => `<button type="button" class="tag" data-act="topic" data-i="${i}">${t}</button>`).join('')}</div>
+      <div class="radwrap">${radar(true)}${pinfo != null ? pinfoCard(pinfo) : ''}</div>
+      <button type="button" class="asmrow2" data-act="curasm" aria-expanded="${curAsm}" title="Assumptions are in proto 02"><b>${M.asmRow}</b><span class="adots" aria-hidden="true">${A.map(() => '<i></i>').join('')}</span><span class="muted">${M.answered(0, A.length)}</span><span aria-hidden="true">${curAsm ? '⌃' : '⌄'}</span></button>
+      ${curAsm ? `<div class="box">${A.map(([w, t]) => `<div class="arow">○ <span><b>${w}</b> ${t}</span><em>✓✎✕</em></div>`).join('')}</div>` : ''}
+      <div class="starts">
+        <h2 style="font-size:15px">${C.starts}</h2>
+        <div class="cgrid">${cards}</div>
+        <p class="muted" style="font-size:12px">${C.note}</p>
+      </div>
+    </div></div>`;
+}
+
+function asmCard(a, i) {
+  const r = ans[i], L = T();
+  let foot;
+  if (editing === i) foot = `<textarea rows="2" aria-label="${L.fixQ}" placeholder="${L.fixQ}" id="fixtext"></textarea>
+    <div class="acts"><button type="button" class="btn primary" data-act="save" data-i="${i}">${L.save}</button><button type="button" class="btn" data-act="cancel">${L.cancel}</button></div>`;
+  // Answered: the status (icon + word, so colour is never the only cue) and "Muuta" to change it.
+  else if (r) foot = `<div class="afoot"><span class="st">${ICON[r.k]}${L.label[r.k]}</span><button type="button" class="linkbtn" data-act="change" data-i="${i}" aria-label="${L.changeAria}">${L.change}</button></div>`;
+  else foot = `<div class="acts">${['ok', 'fix', 'unknown', 'no'].map(k => `<button type="button" class="apill k-${k}" data-act="${k === 'fix' ? 'edit' : 'ans'}" data-k="${k}" data-i="${i}">${ICON[k]}${L.act[k]}</button>`).join('')}</div>`;
+  return `<div class="acard${r ? ' done k-' + r.k : ''}${editing === i ? ' editing' : ''}">
+    <p class="awho">${a.who}</p>
+    <p class="as">${a.s}</p>
+    ${r && r.text ? `<p class="afix">→ ${esc(r.text)}</p>` : ''}
+    <p class="from">${L.fromLbl} ${a.from}</p>
+    ${foot}</div>`;
+}
+
+// 2 before the options are found: what the guide still needs (one item per answer), the next one can be
+// answered from here (it points to the suggestion in the chat), and what can be done meanwhile.
+function waitBox() {
+  const E = T().early, done = 1 + step, all = E.items.length;
+  return `<div class="waitbox">
+    <p class="wlead">${E.lead(all - done)}</p>
+    <ul class="wlist">${E.items.map((t, i) => i < done
+      ? `<li class="done"><span class="wmk" aria-hidden="true">${ICON.ok}</span><span><span class="sr">${E.doneSr} </span>${t}</span></li>`
+      : `<li${i === done ? ' class="next"' : ''}><span class="wmk" aria-hidden="true"></span><span>${t}</span>${i === done ? `<button type="button" class="linkbtn" data-act="toanswer" aria-label="${E.answerAria(t)}">${E.answer} →</button>` : ''}</li>`).join('')}</ul>
+    <span class="meter"><span class="bar" aria-hidden="true"><i style="width:${done / all * 100}%"></i></span>${done}/${all}</span>
+    <p class="wnote">${E.meanwhile} <button type="button" class="linkbtn" data-act="asmopen">${E.meanwhileLink}</button>.</p>
+  </div>`;
+}
+
+// Early demo: the start of the conversation, then one answer at a time from the chat history.
+const startMsgs = () => convo === 'early' && mode === 'proposal' ? [['h', 0], ['h', 1], ['h', 2], ['q']] : T().history.map((_, n) => ['h', n]);
+// The suggestion that answers the guide's open question (the next user line of the history).
+const answerChip = () => `<button type="button" class="chip" data-act="answer">${esc(T().history[3 + 2 * step][1])}</button>`;
+// One answer and the guide's next question; the third one finds the options.
+function advance() {
+  msgs.push(['h', 3 + 2 * step], ['h', 4 + 2 * step]);
+  step++;
+  if (step === 3) { msgs.push(['f']); newOpts = true; }
+}
+
+function proposalPane() {
+  const P = T().prop, A = T().assumptions;
+  const done = ans.filter(Boolean).length, all = A.length;
+  const dot = t => `<span class="tdot t-${t}" aria-hidden="true"></span>`;
+  // "Saatte" / "You get" + the object, so the lead reads as one sentence.
+  const lead = s => `<b>${P.get}</b> ${s[0].toLowerCase() + s.slice(1)}.`;
+  const all_ = partners(), name = k => all_[k].short || all_[k].n;
+  // One line per actor: type dot, name, organisation as text (colour is never the only cue).
+  // The first contact comes first and is marked when there are several; more than TEAM_SHOWN go under "+ N".
+  const who = (c, i) => {
+    const shown = c.team.slice(0, TEAM_SHOWN), rest = c.team.length - shown.length;
+    return `<div class="who"><span class="wl">${P.who}</span><ul>${shown.map((k, j) => `<li>${dot(PARTNER_TYPE[k])}<span><b>${name(k)}</b> <span class="o">· ${P.types[PARTNER_TYPE[k]]}</span>${j === 0 && c.team.length > 1 ? `<small>${P.firstContact}</small>` : ''}</span></li>`).join('')}</ul>
+      ${rest ? `<button type="button" class="linkbtn more" data-act="more" data-i="${i}">${P.moreN(rest)}</button>` : ''}</div>`;
+  };
+  // "Kuka tekee mitä" under Lisätietoja: every actor with its role in this option.
+  const team = (c, i) => `<ul class="team">${c.team.map(k => `<li>${dot(PARTNER_TYPE[k])}<span><b>${name(k)}</b>: ${T().roles[i][k]}</span></li>`).join('')}</ul>`;
+  const cards = starts().map((c, i) => `
+    <article class="pcard${chosen === i ? ' sel' : ''}" aria-labelledby="c${i}">
+      <h3 id="c${i}">${c.t}</h3>
+      <p class="get">${lead(c.get)}</p>
+      <dl class="kf"><div><dt>${P.time}</dt><dd>${c.time}</dd></div><div><dt>${P.price}</dt><dd>${c.cost}</dd>${c.fund ? `<dd class="fundnote">${dot('fund')}<span>${P.fundNote}</span></dd>` : ''}</div></dl>
+      ${who(c, i)}
+      <details><summary><span><b>${P.more}</b><small>${P.moreHint(c.fund)}</small></span></summary><dl class="facts"><dt>${P.team}</dt><dd>${team(c, i)}</dd><dt>${P.pays}</dt><dd>${c.pays}</dd><dt>${P.results}</dt><dd>${c.results}</dd>${c.fund ? `<dt>${P.fund}</dt><dd>${c.fund}</dd>` : ''}<dt>${P.first}</dt><dd>${c.first}</dd></dl></details>
+      ${chosen === i ? `<span class="badge">${P.chosen}</span>` : `<button type="button" class="btn" data-act="choose" data-i="${i}">${P.choose}</button>`}
+    </article>`).join('');
+  const meter = `<span class="meter${done === all ? ' all' : ''}"><span class="bar" aria-hidden="true"><i style="width:${done / all * 100}%"></i></span>${done === all ? P.allChecked : P.checked(done, all)}</span>`;
+  const plist = all_, K = P.pk;
+  return `
+    <div class="scroll"><div class="prop">
+      <section aria-labelledby="h-sum">
+        <div class="sechead"><h2 id="h-sum"><span class="num">1</span>${P.h1}</h2></div>
+        <div class="sumbox">
+          <p class="need">${T().need}</p>
+          <div class="topics" role="group" aria-labelledby="ask"><span id="ask">${P.ask}</span>${T().topics.map((t, i) => `<button type="button" class="topic" data-act="topic" data-i="${i}">${ICON.chat}${t}</button>`).join('')}</div>
+          <div class="asmrow">
+            <button type="button" class="btn${done < all && !showAsm ? ' primary' : ''}" data-act="asm" aria-expanded="${showAsm}">${showAsm ? P.hideAsm : done < all ? P.checkAsm(all - done) : P.showAsm}</button>
+            ${meter}
+          </div>
+          ${showAsm ? `<div class="alist"><p class="aintro">${T().asmIntro}</p>${A.map(asmCard).join('')}</div>` : ''}
+        </div>
+      </section>
+      <section aria-labelledby="h-start">
+        <div class="sechead"><h2 id="h-start"><span class="num">2</span>${P.h2}${newOpts ? `<span class="newb">${T().early.newb}</span>` : ''}</h2>${found() ? `<span class="muted note">${T().m.nOptions(starts().length)}</span>` : ''}</div>${found() ? `<p class="muted note2">${P.note}</p>` : ''}
+        ${found() ? `<div class="pgrid">${mobileCards({ P, dot, who, team, lead, name })}</div>` : waitBox()}
+        ${chosen != null ? `<div class="nextrow"><span class="muted">${P.canChange}</span><button type="button" class="btn primary" title="Not included in this prototype">${P.next}</button></div>` : ''}
+      </section>
+      <section aria-labelledby="h-who">
+        <div class="sechead"><h2 id="h-who"><span class="num">3</span>${P.h3}</h2><span class="muted note">${found() ? P.count(plist.length) : T().early.prelim}</span></div>
+        <ul class="partners">${plist.map((p, i) => `<li><details><summary>${dot(PARTNER_TYPE[i])}<span><b>${p.n}</b><small>${p.org}</small></span><span>${p.why}</span></summary>
+          <div class="pbody"><dl class="facts"><dt>${K.desc}</dt><dd>${p.desc}</dd><dt>${K.need}</dt><dd>${p.need}</dd><dt>${K.gap}</dt><dd>${p.gap}</dd></dl>
+            <div class="plinks"><button type="button" class="linkbtn" title="Not included in this prototype">${K.site}</button><button type="button" class="linkbtn" title="Not included in this prototype">${K.map}</button></div></div></details></li>`).join('')}</ul>
+        <details style="margin-top:8px"><summary>${P.radar}</summary>
+          <p class="legend">${P.legend}${['oy', 'oamk', 'bo', 'fund'].map(k => `<i style="background:var(--${k})"></i>${P.types[k]}`).join('')}</p>
+          ${radar()}</details>
+        <div class="nextrow"><button type="button" class="linkbtn" title="Not included in this prototype">${P.map}</button></div>
+      </section>
+    </div></div>`;
+}
+
+// msgs holds references, not text, so the conversation re-renders in the other language:
+// ['h', n] = history line n, ['c', i] = the choice of starting option i, ['t', i] = a question on topic i
+// (the last two: user line + bot reply), ['q'] / ['f'] = the guide's Early question / "found the options".
+const msgLines = () => msgs.flatMap(([k, n]) => k === 'h' ? [T().history[n]]
+  : k === 'q' ? [['bot', T().early.askTime]] : k === 'f' ? [['bot', T().early.found]]
+  : k === 't' ? [['user', T().topicMsg(T().topics[n])], ['bot', n === 1 && mix ? T().topicReplyMix : T().topicReply[n]]]
+  : [['user', T().chooseMsg(starts()[n].t)], ['bot', T().chosenMsg(starts()[n].t)]]);
+// Proposal on mobile: after a choice, the choice and the next step stay at the bottom of the panel.
+const CHEV = up => `<svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${up ? 'M6 15l6-6 6 6' : 'M6 9l6 6 6-6'}"/></svg>`;
+// 2 on mobile: compact cards (title, duration and price, who), so all three fit in one view.
+// A tap opens one card in place (one at a time); opening is not choosing, the button inside chooses.
+// Called from inside proposalPane (see build05.js), so it gets that function's helpers.
+function mobileCards({ P, dot, who, team, lead, name }) {
+  const M = T().m;
+  return starts().map((c, i) => {
+    const o = opened === i, sel = chosen === i, more = c.team.length - 1;
+    return `<article class="mcard${sel ? ' sel' : ''}" aria-labelledby="mt${i}">
+      <button type="button" class="mhead" data-act="mopen" data-i="${i}" aria-expanded="${o}">
+        <span class="mt"><b id="mt${i}">${c.t}</b>${sel ? `<span class="mbadge">${P.chosen}</span>` : ''}</span>
+        <span class="mk">${c.time} · ${c.cost}${c.fund ? ` · <span class="mf">${dot('fund')}${M.fund}</span>` : ''}</span>
+        <span class="mw">${c.team.map(k => dot(PARTNER_TYPE[k])).join('')}<span>${name(c.team[0])}${more ? ' ' + M.andMore(more) : ''}</span></span>
+        ${CHEV(o)}
+      </button>
+      ${o ? `<div class="mbody">
+        <p class="get">${lead(c.get)}</p>
+        ${who(c, i)}
+        <details><summary><span><b>${P.more}</b><small>${P.moreHint(c.fund)}</small></span></summary><dl class="facts"><dt>${P.team}</dt><dd>${team(c, i)}</dd><dt>${P.pays}</dt><dd>${c.pays}</dd><dt>${P.results}</dt><dd>${c.results}</dd>${c.fund ? `<dt>${P.fund}</dt><dd>${c.fund}</dd>` : ''}<dt>${P.first}</dt><dd>${c.first}</dd></dl></details>
+        ${sel ? '' : `<button type="button" class="btn" data-act="choose" data-i="${i}">${P.choose}</button>`}
+      </div>` : ''}
+    </article>`;
+  }).join('');
+}
+
+// Jump links to the three sections of the Proposal panel.
+const SECTIONS = ['h-sum', 'h-start', 'h-who'];
+const jumpNav = () => `<nav class="jump" aria-label="${T().m.jumpAria}">${T().m.jump.map((t, i) => `<button type="button" data-act="jump" data-to="${SECTIONS[i]}"${i === 0 ? ' aria-current="true"' : ''}><b>${i + 1}</b>${t}</button>`).join('')}</nav>`;
+function scrollToSection(id) {
+  const sc = $('sheet').querySelector('.scroll'), h = $(id);
+  if (sc && h) sc.scrollTop += h.closest('section').getBoundingClientRect().top - sc.getBoundingClientRect().top - 8;
+}
+// Marks the section in view (the last one whose top has passed the top of the panel).
+function markSection() {
+  const sc = $('sheet').querySelector('.scroll'), nav = $('sheet').querySelector('.jump');
+  if (!sc || !nav) return;
+  const top = sc.getBoundingClientRect().top + 40;
+  const end = sc.scrollTop + sc.clientHeight >= sc.scrollHeight - 2;
+  let cur = 0;
+  SECTIONS.forEach((id, i) => { if ($(id) && $(id).closest('section').getBoundingClientRect().top <= top) cur = i; });
+  if (end) cur = SECTIONS.length - 1;
+  nav.querySelectorAll('button').forEach((b, i) => b.setAttribute('aria-current', i === cur));
+}
+
+// Mini radar: the big radar's node positions scaled into a 40 px circle.
+const MINI_POS = [[335, 90], [420, 150], [410, 200], [235, 105], [205, 180], [220, 290]];
+let miniKey, miniChosen, miniFound;
+function miniSvg() {
+  const s = 18 / 170, p = ([x, y]) => [(20 + (x - 300) * s).toFixed(1), (20 + (y - 215) * s).toFixed(1)];
+  const pts = MINI_POS.slice(0, partners().length).map(p);
+  return `<svg width="40" height="40" viewBox="0 0 40 40">
+    <path d="M20 20V2A18 18 0 0 0 2 20Z" style="fill:var(--oy-t)"/><path d="M20 20V2A18 18 0 0 1 38 20Z" style="fill:var(--oamk-t)"/>
+    <path d="M20 20H2A18 18 0 0 0 20 38Z" style="fill:var(--bo-t)"/><path d="M20 20H38A18 18 0 0 1 20 38Z" style="fill:var(--fund-t)"/>
+    <circle cx="20" cy="20" r="18.5" fill="none" stroke="#d8d2c7"/>
+    ${pts.map(([x, y], i) => `<line data-i="${i}" x1="20" y1="20" x2="${x}" y2="${y}" stroke="#a29d94" stroke-width=".7"/>`).join('')}
+    ${pts.map(([x, y], i) => `<circle class="md${i >= 3 ? ' new' : ''}" data-i="${i}" cx="${x}" cy="${y}" r="2.7" style="fill:var(--${PARTNER_TYPE[i]})${i >= 3 ? `;animation-delay:${(i - 3) * .2 + .1}s` : ''}"/>`).join('')}
+    <circle cx="20" cy="20" r="2.4" fill="#1c1a17"/></svg>`;
+}
+// Rebuilt only when the partner set changes (new dots pop in); a choice dims the others and pulses its team.
+function updateMini() {
+  const el = $('mini');
+  if (miniKey !== mix) { el.innerHTML = miniSvg(); miniKey = mix; miniChosen = null; miniFound = found(); }
+  const appeared = found() && miniFound === false; // the options have just been found: every dot pulses once
+  miniFound = found();
+  const team = chosen != null ? starts()[chosen].team : null;
+  el.querySelectorAll('[data-i]').forEach(d => {
+    const on = !team || team.includes(+d.dataset.i);
+    d.classList.toggle('dim', !on);
+    if (d.tagName === 'circle' && ((team && on && chosen !== miniChosen) || appeared)) {
+      d.classList.remove('new', 'pulse'); void d.getBoundingClientRect(); d.classList.add('pulse');
+    }
+  });
+  miniChosen = chosen;
+}
+
+const sheetFoot = () => chosen == null ? '' : `<div class="sheetfoot"><span>✓ <b>${starts()[chosen].t}</b></span><button type="button" class="btn primary" title="Not included in this prototype">${T().prop.next}</button></div>`;
+
+// The bar: Current mimics the dev version (thumbnail, cut names, dots); Proposal says what is behind it.
+function barHtml() {
+  const M = T().m, P = partners(), left = ans.filter(a => !a).length;
+  if (mode === 'current') return open
+    ? `<span class="title"><span>${M.options}</span></span>${CHEV(true)}`
+    : `<span class="thumb" aria-hidden="true"><i style="background:var(--oy-t)"></i><i style="background:var(--oamk-t)"><b style="right:4px;top:5px"></b><b style="left:3px;bottom:3px"></b></i><i style="background:var(--bo-t)"></i><i style="background:var(--fund-t)"></i></span>
+       <span class="title"><span>${P[0].n} · ${P[1].n}</span><span class="pdots" aria-hidden="true">${'<i></i>'.repeat(6)}</span></span>${CHEV(false)}`;
+  const ways = !found() ? M.searching(1 + step, T().early.items.length) : chosen != null ? M.picked(starts()[chosen].t)
+    : barNew ? `<span class="newtxt">${M.newWays(starts().length)}</span>` : M.ways(starts().length);
+  const sub = [ways,
+    left ? `<span class="asmlink">${M.unchecked(left)}</span>` : M.allChecked].join(' · ');
+  return `<span class="title"><b>${M.bar}</b> ${open ? '' : `<small>${sub}</small>`}</span><span class="act">${open ? M.hide : M.show}${CHEV(open)}</span>`;
+}
+
+function render(fresh) {
+  const sheet = $('sheet'), top = sheet.querySelector('.scroll')?.scrollTop || 0;
+  // Keep open <details> and a correction being typed across re-renders (e.g. a language switch).
+  const openD = fresh ? [] : [...sheet.querySelectorAll('details')].map(d => d.open), draft = $('fixtext')?.value;
+  sheet.innerHTML = mode === 'current' ? currentPane() : jumpNav() + proposalPane() + sheetFoot();
+  // Only the visible layer can be reached: the chat is inert while the panel is down, and the other way round.
+  // Set before focusing, so focus can move into a panel that has just opened.
+  $('phone').className = `phone ${mode}${open ? ' open' : ''}`;
+  sheet.inert = !open; $('chat').inert = open;
+  sheet.querySelectorAll('details').forEach((d, i) => { if (openD[i]) d.open = true; });
+  if (draft && $('fixtext')) $('fixtext').value = draft;
+  sheet.querySelector('.scroll').scrollTop = fresh ? 0 : top;
+  if (jumpTo) { scrollToSection(jumpTo); jumpTo = null; }
+  markSection();
+  if (focusSel) { sheet.querySelector(focusSel)?.focus({ preventScroll: true }); focusSel = null; }
+  const bar = $('optbar'), M = T().m;
+  $('barbody').innerHTML = barHtml();
+  updateMini();
+  bar.setAttribute('aria-expanded', open);
+  // Current's bar shows only cut names, so it gets a name; Proposal's visible text is its name.
+  if (mode === 'current') bar.setAttribute('aria-label', open ? M.options : M.barAria); else bar.removeAttribute('aria-label');
+  $('log').innerHTML = msgLines().map(([w, t]) => `<div class="msg ${w}">${esc(t)}</div>`).join('')
+    + (mode === 'proposal' ? `<div class="chips">${found() ? chipsHtml() : answerChip()}</div>` : '');
+  // Current: a tapped topic tag puts a "Kerro lisää" suggestion first in the dock (dev version, A-15).
+  $('dock').innerHTML = (sugg != null ? `<span class="chip new">${T().topicMsg(T().topics[sugg])}</span>` : '') + chipsHtml();
+  $('log').scrollTop = $('log').scrollHeight;
+  document.documentElement.lang = lang;
+  document.querySelectorAll('[data-t]').forEach(el => el.textContent = T()[el.dataset.t]);
+  document.querySelectorAll('[data-t-aria]').forEach(el => el.setAttribute('aria-label', T()[el.dataset.tAria]));
+  document.querySelectorAll('[data-lang]').forEach(b => b.setAttribute('aria-pressed', b.dataset.lang === lang));
+  $('caption').textContent = CAPTIONS[mode];
+  document.querySelectorAll('[data-mode]').forEach(b => b.setAttribute('aria-pressed', b.dataset.mode === mode));
+  document.querySelectorAll('[data-mix]').forEach(b => b.setAttribute('aria-pressed', (b.dataset.mix === '1') === mix));
+  document.querySelectorAll('[data-convo]').forEach(b => b.setAttribute('aria-pressed', b.dataset.convo === convo));
+  document.querySelector('.convo').hidden = mode === 'current'; // the Early demo is for Proposal only
+  if (toChip) { const c = $('log').querySelector('[data-act="answer"]'); c?.focus(); c?.classList.add('hl'); toChip = false; }
+}
+
+// The "N oletusta tarkistamatta" text in the closed bar opens the panel at the assumption check.
+$('optbar').onclick = e => {
+  if (!open && e.target.closest('.asmlink')) { open = true; showAsm = true; jumpTo = 'h-sum'; focusSel = '[data-act="asm"]'; }
+  else open = !open;
+  if (open) barNew = false;
+  render();
+};
+$('sheet').addEventListener('scroll', markSection, true);
+// Escape closes the panel and returns focus to the bar.
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && open) { open = false; render(); $('optbar').focus(); } });
+
+// One delegated handler for every button in the panel.
+$('sheet').onclick = e => {
+  const b = e.target.closest('[data-act]');
+  if (!b) return;
+  const i = +b.dataset.i;
+  switch (b.dataset.act) {
+    case 'open': opened = opened === i ? null : i; break;
+    case 'mopen': opened = opened === i ? null : i; focusSel = `.mhead[data-i="${i}"]`; break;
+    case 'jump': scrollToSection(b.dataset.to); markSection(); return;
+    case 'choose':
+      // As in the dev version, choosing sends the message straight away.
+      // Proposal on mobile closes the card again, so all three are in view with the choice marked.
+      chosen = i;
+      msgs.push(['c', i]);
+      if (mode === 'proposal') { opened = null; focusSel = `.mhead[data-i="${i}"]`; }
+      newOpts = false;
+      break;
+    // Early: "Vastaa" closes the panel and points to the answer suggestion in the chat
+    case 'toanswer': open = false; toChip = true; break;
+    case 'asmopen': showAsm = true; jumpTo = 'h-sum'; focusSel = '[data-act="asm"]'; break;
+    case 'topic':
+      // Current only suggests (as in the dev version), out of sight under the panel.
+      // Proposal asks straight away and closes the panel, so the answer is seen.
+      if (mode === 'current') sugg = i; else { msgs.push(['t', i]); open = false; }
+      break;
+    case 'more': b.closest('article').querySelector('details').open = true; return; // opens Lisätietoja (Kuka tekee mitä)
+    case 'partner': pinfo = pinfo === i ? null : i; focusSel = `.node[data-i="${i}"]`; break;
+    case 'curasm': curAsm = !curAsm; break;
+    case 'asm': showAsm = !showAsm; break;
+    case 'ans': ans[i] = { k: b.dataset.k }; focusSel = `[data-act="change"][data-i="${i}"]`; break;
+    case 'edit': editing = i; focusSel = '#fixtext'; break;
+    case 'save': { const v = $('fixtext').value.trim(); if (!v) return; ans[i] = { k: 'fix', text: v }; editing = null; focusSel = `[data-act="change"][data-i="${i}"]`; break; }
+    case 'cancel': editing = null; break;
+    case 'change': ans[i] = null; focusSel = `[data-act="ans"][data-i="${i}"]`; break;
+  }
+  render();
+};
+// Early demo: the answer suggestion in the chat moves the conversation on; the third one finds the options.
+$('log').onclick = e => { if (e.target.closest('[data-act="answer"]')) { advance(); if (found()) barNew = true; render(); } };
+// Radar nodes are SVG groups, not buttons: Enter and Space open them too.
+$('sheet').onkeydown = e => {
+  const g = e.target.closest?.('svg [data-act]');
+  if (g && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); g.dispatchEvent(new MouseEvent('click', { bubbles: true })); }
+};
+
+function reset() {
+  step = 0; newOpts = false; barNew = false;
+  msgs = startMsgs(); opened = null; chosen = null; ans = T().assumptions.map(() => null);
+  editing = null; showAsm = false; pinfo = null; sugg = null; open = false; curAsm = false;
+  render(true);
+}
+$('reset').onclick = reset;
+// Switching language keeps the state (answers, choice, open sections); only the text changes.
+document.querySelectorAll('[data-lang]').forEach(b => b.onclick = () => { lang = b.dataset.lang; render(); });
+document.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { mode = b.dataset.mode; reset(); });
+// Switching the partner set starts over, so the chat and the cards tell the same story.
+document.querySelectorAll('[data-mix]').forEach(b => b.onclick = () => { mix = b.dataset.mix === '1'; reset(); });
+document.querySelectorAll('[data-convo]').forEach(b => b.onclick = () => { convo = b.dataset.convo; reset(); });
+reset();
+// Demo controls: Hide / Show, shown by default.
+$('hidectl').onclick = () => {
+  const c = document.querySelector('.controls'), hide = !c.classList.contains('min');
+  c.classList.toggle('min', hide);
+  $('hidectl').textContent = hide ? 'Show controls' : 'Hide controls';
+  $('hidectl').setAttribute('aria-expanded', !hide);
+};
+</script>
+</body>
+</html>

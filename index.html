@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Innokilpa AI tool: usability prototypes</title>
+<!-- Index page of the prototypes (GitHub Pages entry point). Standalone: no server, no external dependencies.
+     Update the card of a prototype here whenever the prototype or its row in README.md changes. -->
+<style>
+  :root {
+    --page: #e9e5dd; --panel: #fefdfa; --ink: #1c1a17; --muted: #6b665e;
+    --line: #e4dfd6; --soft: #f4f1ea; --focus: #2f6fdb;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink); background: var(--page); }
+  :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+  h1, h2, h3, p, ul { margin: 0; }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 40px 20px 56px; }
+
+  header { display: grid; gap: 10px; max-width: 760px; }
+  .kicker { font-size: 13px; color: var(--muted); letter-spacing: .02em; }
+  h1 { font-size: 30px; line-height: 1.2; }
+  .lead { color: #3a3631; }
+
+  .howto { margin-top: 28px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 18px 22px; }
+  .howto h2 { font-size: 16px; margin-bottom: 8px; }
+  .howto ul { padding-left: 20px; display: grid; gap: 4px; columns: 2 320px; column-gap: 36px; }
+  .howto li { break-inside: avoid; }
+
+  .list-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 36px 0 14px; }
+  .list-head h2 { font-size: 20px; }
+  .list-head p { font-size: 13px; color: var(--muted); }
+
+  .grid { list-style: none; padding: 0; display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr)); align-items: start; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 20px; display: flex; flex-direction: column; gap: 12px; }
+  .meta { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); }
+  .num { display: inline-grid; place-items: center; min-width: 30px; height: 26px; padding: 0 6px; border-radius: 7px; background: var(--ink); color: #fff; font-weight: 700; font-size: 13px; }
+  .tag { border: 1px solid var(--line); background: var(--soft); border-radius: 999px; padding: 1px 9px; color: var(--ink); }
+  .meta .date { margin-left: auto; }
+  .card h3 { font-size: 18px; line-height: 1.3; }
+  .summary { color: #3a3631; }
+
+  .open { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; background: var(--ink); color: #fff; text-decoration: none; font-weight: 600; padding: 9px 16px; border-radius: 10px; }
+  .open:hover { background: #3a3631; }
+
+  details { border-top: 1px solid var(--line); padding-top: 10px; }
+  summary { cursor: pointer; font-weight: 600; font-size: 14px; width: fit-content; }
+  .info { display: grid; gap: 10px; margin-top: 10px; font-size: 14px; }
+  .info h4 { margin: 0 0 2px; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+  .info ul { padding-left: 18px; display: grid; gap: 3px; }
+  .info a { color: inherit; }
+  .ids { font-variant-numeric: tabular-nums; }
+
+  footer { margin-top: 40px; font-size: 13px; color: var(--muted); display: grid; gap: 4px; max-width: 760px; }
+
+  @media (max-width: 520px) {
+    .wrap { padding-top: 28px; }
+    h1 { font-size: 24px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <p class="kicker">Innokilpa project · Usability work</p>
+  <h1>Usability prototypes of the Innokilpa AI tool</h1>
+  <p class="lead">The Innokilpa AI tool lets companies in North Ostrobothnia describe their challenge in their own words and find help from the region’s universities and research labs. These clickable prototypes demo proposed usability improvements to the development team and to test participants. Each one shows the same situation as the current development version and as the proposal, side by side with one switch.</p>
+</header>
+
+<section class="howto" aria-labelledby="howto-h">
+  <h2 id="howto-h">How to use the prototypes</h2>
+  <ul>
+    <li><b>Current / Proposal</b> in the control bar switches between the development version as it was (mostly 2026-11-12) and the proposed change. The caption next to it explains what differs.</li>
+    <li>The app opens in <b>Finnish</b>, because it is tested with Finnish entrepreneurs. <b>EN / FI</b> in the top right corner of the app switches the language without losing what you have done.</li>
+    <li>The guide’s replies are <b>scripted</b>: any message you type moves the conversation forward. Companies, partners and prices are example data.</li>
+    <li><b>Hide controls</b> leaves only a small “Show controls” button, so you can show a prototype to a test participant without the demo controls.</li>
+    <li><b>Reset</b> (where available) or reloading the page starts over. Nothing is saved or sent anywhere.</li>
+    <li>The prototypes do not use the development version’s code or data, and nothing is taken from them directly into it.</li>
+  </ul>
+</section>
+
+<div class="list-head">
+  <h2>Prototypes</h2>
+  <p>5 prototypes · last updated 2026-11-26</p>
+</div>
+
+<ol class="grid">
+
+  <li class="card">
+    <div class="meta"><span class="num">01</span><span class="tag">Phone</span><span class="date">Updated 2026-11-25</span></div>
+    <h3>Chat reply suggestions</h3>
+    <p class="summary">Reply suggestions move from a scrolling row above the input to the end of the conversation, where they wrap and scroll with the messages.</p>
+    <a class="open" href="01-chat-ehdotukset.html">Open prototype <span aria-hidden="true">→</span></a>
+    <details>
+      <summary>More info</summary>
+      <div class="info">
+        <div><h4>Current</h4><p>Up to six suggestions of four types in one horizontally scrolling row; only about one is fully visible. The conversation gets about a third of the screen.</p></div>
+        <div><h4>Proposal</h4><ul>
+          <li>Suggestions at the end of the conversation; they disappear once you reply. Touch targets are 44 px.</li>
+          <li>More room for messages: no guide header row, the Business ID is offered as a suggestion, and the privacy text is a tooltip on the shield icon.</li>
+        </ul></div>
+        <div><h4>Extra control</h4><p><b>Click sends / Click fills input</b>: does tapping a suggestion send it at once, or move it into the input to edit first?</p></div>
+        <div><h4>Related findings</h4><p class="ids">A-13, A-37, A-47, A-54, A-64, A-65</p></div>
+      </div>
+    </details>
+  </li>
+
+  <li class="card">
+    <div class="meta"><span class="num">02</span><span class="tag">Phone</span><span class="date">Updated 2026-11-25</span></div>
+    <h3>Assumptions to check</h3>
+    <p class="summary">The guide’s assumptions about your need are shown as full statements with labelled answer buttons. One tap records the answer.</p>
+    <a class="open" href="02-oletukset.html">Open prototype <span aria-hidden="true">→</span></a>
+    <details>
+      <summary>More info</summary>
+      <div class="info">
+        <div><h4>Current</h4><p>Rows are cut off and the icons have no labels. An icon only puts a suggestion into the chat input, hidden under the panel. Answers cannot be changed, and the counter leaves some out.</p></div>
+        <div><h4>Proposal</h4><ul>
+          <li>Four labelled actions under each statement; the card then shows the answer in words, icon and colour, and it can be changed.</li>
+          <li>The counter covers all answers. No popup: the guide sums up the answers in one chat message.</li>
+        </ul></div>
+        <div><h4>Related findings</h4><p class="ids">A-11, A-12, A-46, A-56, A-66</p></div>
+      </div>
+    </details>
+  </li>
+
+  <li class="card">
+    <div class="meta"><span class="num">03</span><span class="tag">Laptop</span><span class="date">Updated 2026-11-26</span></div>
+    <h3>Options view on desktop</h3>
+    <p class="summary">The right pane of the Options view answers three questions in order: did we understand you, how can you start, and who can help.</p>
+    <a class="open" href="03-vaihtoehtosi-tyopoyta.html">Open prototype <span aria-hidden="true">→</span></a>
+    <details>
+      <summary>More info</summary>
+      <div class="info">
+        <div><h4>Current</h4><p>Eight stacked layers of equal weight; the ways to start are below the fold, and a chosen card looks the same as the others.</p></div>
+        <div><h4>Proposal</h4><ul>
+          <li>Starting cards right under the need summary, with the same four facts on every card and a clear selected state.</li>
+          <li>Partners as a list with a reason for each; the radar stays available with a legend.</li>
+          <li>Assumption cards from proto 02 and the chat from proto 01.</li>
+        </ul></div>
+        <div><h4>Extra control</h4><p><b>Early / Options found</b> (Proposal): the view before the options have been found. Answer three times in the chat to make them appear.</p></div>
+        <div><h4>Tip</h4><p>Use a full-size browser window; the divider between chat and pane can be dragged.</p></div>
+        <div><h4>Related findings</h4><p class="ids">A-06, A-07, A-08, A-09, A-10, A-42, A-45, A-46, A-57, A-61</p></div>
+      </div>
+    </details>
+  </li>
+
+  <li class="card">
+    <div class="meta"><span class="num">04</span><span class="tag">Laptop</span><span class="date">Updated 2026-11-26</span></div>
+    <h3>Options view, visual hierarchy</h3>
+    <p class="summary">The structure of proto 03 with a new visual hierarchy: numbered question sections, and cards that read from top to bottom.</p>
+    <a class="open" href="04-vaihtoehtosi-ulkoasu.html">Open prototype <span aria-hidden="true">→</span></a>
+    <details>
+      <summary>More info</summary>
+      <div class="info">
+        <div><h4>Builds on</h4><p><a href="03-vaihtoehtosi-tyopoyta.html">Proto 03</a></p></div>
+        <div><h4>Proposal</h4><ul>
+          <li>Cards: what you get → duration and price as key figures → who is involved → more info → choose button. Rows line up across cards.</li>
+          <li>Colour means actor type only. New actor colours: Oamk orange, BusinessOulu red.</li>
+          <li>Need topics are “Ask the guide” buttons, and partner rows open in place.</li>
+        </ul></div>
+        <div><h4>Extra controls</h4><p><b>Oamk only / Mixed</b>: adds example units from the University of Oulu and BusinessOulu. <b>Early / Options found</b>: a checklist of what the guide still needs.</p></div>
+        <div><h4>Related findings</h4><p class="ids">A-07, A-08, A-09, A-15, A-57</p></div>
+      </div>
+    </details>
+  </li>
+
+  <li class="card">
+    <div class="meta"><span class="num">05</span><span class="tag">Phone</span><span class="date">Updated 2026-11-26</span></div>
+    <h3>Options view on mobile</h3>
+    <p class="summary">The Options view of proto 04 on a phone: a panel that slides over the chat, with a bar that tells what is behind it.</p>
+    <a class="open" href="05-vaihtoehtosi-mobiili.html">Open prototype <span aria-hidden="true">→</span></a>
+    <details>
+      <summary>More info</summary>
+      <div class="info">
+        <div><h4>Builds on</h4><p><a href="04-vaihtoehtosi-ulkoasu.html">Proto 04</a> (content) and <a href="01-chat-ehdotukset.html">proto 01</a> (chat)</p></div>
+        <div><h4>Proposal</h4><ul>
+          <li>The bar shows how many ways to start there are and how many assumptions are unchecked, or the choice made. A mini radar is its icon.</li>
+          <li>When open, the bar is the only header, with jump links to the three sections. Compact cards: all three fit in one view.</li>
+          <li>After a choice, the choice and “See your plan” stay at the bottom of the panel.</li>
+        </ul></div>
+        <div><h4>Extra controls</h4><p><b>Oamk only / Mixed</b> and <b>Early / Options found</b>, as in proto 04.</p></div>
+        <div><h4>Related findings</h4><p class="ids">A-15, A-44, A-45, A-64, A-65, A-67</p></div>
+      </div>
+    </details>
+  </li>
+
+</ol>
+
+<footer>
+  <p>The phone prototypes show a phone-sized frame on a computer and fill the screen on a phone.</p>
+  <p>“Related findings” refer to the heuristic evaluation of the development version (internal document, in Finnish). The English texts are machine-translated and not yet reviewed.</p>
+</footer>
+
+</div>
+</body>
+</html>
